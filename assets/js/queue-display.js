@@ -5,10 +5,10 @@
 let lastAnnouncedCall = null;
 let autoVoiceEnabled = true;
 
-// Poli configuration with icons and clean color schemes
+// Poli configuration with icons and clean color schemes (3 Polis: Umum, Gigi, Vaksin)
 const POLI_META = {
   umum: {
-    name: 'Poli Anak Sakit & Umum',
+    name: 'Poli Umum & Tindakan',
     code: 'U',
     icon: 'fa-solid fa-stethoscope',
     color: 'sky',
@@ -36,16 +36,6 @@ const POLI_META = {
     headerBg: 'from-indigo-500 to-violet-600',
     roomDoctor: 'Ruang Vaksinasi Dokter',
     roomAsisten: 'Ruang Skrining Vaksin'
-  },
-  tindakan: {
-    name: 'Poli Tindakan Medis Ringan',
-    code: 'T',
-    icon: 'fa-solid fa-kit-medical',
-    color: 'rose',
-    badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
-    headerBg: 'from-rose-500 to-pink-600',
-    roomDoctor: 'Ruang Tindakan Medis',
-    roomAsisten: 'Ruang Tindakan Awal'
   }
 };
 
@@ -82,7 +72,7 @@ function renderLiveBoard(data) {
   const container = document.getElementById('poli-grid-container');
   if (!container) return;
 
-  const polis = ['umum', 'gigi', 'vaksin', 'tindakan'];
+  const polis = ['umum', 'gigi', 'vaksin'];
   
   polis.forEach(poliKey => {
     const info = data.summary[poliKey] || { total: 0, waiting_count: 0, current_doctor: null, current_assistant: null, waiting_list: [] };

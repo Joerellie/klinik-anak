@@ -43,11 +43,10 @@ function maskName($fullName, $ageText = '') {
     return $ageText ? "$masked ($ageText)" : $masked;
 }
 
-// 1. Live Queue Data for Public TV & Mobile Queue View
+// 1. Live Queue Data for Public TV & Mobile Queue View (3 Polis: Umum, Gigi, Vaksin)
 if ($action === 'live') {
     $today = date('Y-m-d');
     
-    // Fetch all queues registered today or currently active
     $stmt = $pdo->prepare("SELECT q.*, p.nama_anak, p.tanggal_lahir, p.jenis_kelamin, p.kode_rm
                           FROM queues q
                           JOIN patients p ON q.id_pasien = p.id
@@ -56,13 +55,14 @@ if ($action === 'live') {
     $stmt->execute([$today]);
     $allQueues = $stmt->fetchAll();
 
-    // Organize by Poli
-    $polis = ['umum', 'gigi', 'vaksin', 'tindakan'];
+    // Organize by 3 Polis (Tindakan Ringan merged into Poli Umum)
+    $polis = ['umum', 'gigi', 'vaksin'];
     $summary = [];
 
     foreach ($polis as $poli) {
         $poliQueues = array_values(array_filter($allQueues, function($q) use ($poli) {
-            return $q['poli_tujuan'] === $poli;
+            $qPoli = ($q['poli_tujuan'] === 'tindakan') ? 'umum' : $q['poli_tujuan'];
+            return $qPoli === $poli;
         }));
 
         $currentDoctor = null;
@@ -72,6 +72,7 @@ if ($action === 'live') {
 
         foreach ($poliQueues as $q) {
             $age = calculateAge($q['tanggal_lahir']);
+            $qPoli = ($q['poli_tujuan'] === 'tindakan') ? 'umum' : $q['poli_tujuan'];
             $item = [
                 'id' => $q['id'],
                 'nomor_antrean' => $q['nomor_antrean'],
@@ -79,7 +80,7 @@ if ($action === 'live') {
                 'nama_anak_full' => $q['nama_anak'],
                 'usia' => $age['text'],
                 'status' => $q['status'],
-                'poli_tujuan' => $q['poli_tujuan'],
+                'poli_tujuan' => $qPoli,
                 'keluhan_awal' => $q['keluhan_awal'],
                 'estimasi_menit' => $q['estimasi_menit'],
                 'waktu_daftar' => date('H:i', strtotime($q['waktu_daftar'])),
@@ -116,6 +117,9 @@ if ($action === 'live') {
                                      LIMIT 1");
     $latestCallStmt->execute([$today]);
     $latestCall = $latestCallStmt->fetch();
+    if ($latestCall && $latestCall['poli_tujuan'] === 'tindakan') {
+        $latestCall['poli_tujuan'] = 'umum';
+    }
 
     jsonResponse([
         'success' => true,
@@ -148,6 +152,10 @@ if ($action === 'track_ticket') {
         jsonResponse(['success' => false, 'error' => 'Nomor antrean tidak ditemukan untuk hari ini.'], 404);
     }
 
+    if ($ticket['poli_tujuan'] === 'tindakan') {
+        $ticket['poli_tujuan'] = 'umum';
+    }
+
     $age = calculateAge($ticket['tanggal_lahir']);
     $ticket['usia_formatted'] = $age['text'];
 
@@ -174,12 +182,14 @@ if ($action === 'list') {
     
     $query = "SELECT q.*, p.nama_anak, p.kode_rm, p.tanggal_lahir, p.jenis_kelamin, p.nama_ortu, p.no_hp, p.riwayat_alergi,
                      vs.tensi_darah, vs.berat_badan, vs.tinggi_badan, vs.suhu_tubuh, vs.lingkar_kepala, vs.status_gizi, vs.catatan_asisten,
-                     mr.diagnosis, mr.tindakan_medis, mr.resep_obat, mr.catatan_gigi,
-                     tx.status_bayar, tx.total_biaya, tx.no_nota, tx.metode_pembayaran
+                     mr.diagnosis, mr.tindakan_medis, mr.resep_obat, mr.catatan_gigi, mr.id_dokter,
+                     d.nama_lengkap AS nama_dokter,
+                     tx.status_bayar, tx.total_biaya, tx.no_nota, tx.metode_pembayaran, tx.bagi_hasil_dokter, tx.bagian_klinik
               FROM queues q
               JOIN patients p ON q.id_pasien = p.id
               LEFT JOIN vital_signs vs ON q.id = vs.id_antrean
               LEFT JOIN medical_records mr ON q.id = mr.id_antrean
+              LEFT JOIN doctors d ON mr.id_dokter = d.id
               LEFT JOIN transactions tx ON q.id = tx.id_antrean
               WHERE DATE(q.waktu_daftar) = ?";
     
@@ -203,6 +213,9 @@ if ($action === 'list') {
     $rows = $stmt->fetchAll();
 
     foreach ($rows as &$r) {
+        if ($r['poli_tujuan'] === 'tindakan') {
+            $r['poli_tujuan'] = 'umum';
+        }
         $age = calculateAge($r['tanggal_lahir']);
         $r['usia_formatted'] = $age['text'];
     }
@@ -222,12 +235,13 @@ if ($action === 'create') {
         jsonResponse(['success' => false, 'error' => 'Pasien belum dipilih.'], 400);
     }
 
-    if (!in_array($poli_tujuan, ['umum', 'gigi', 'vaksin', 'tindakan'])) {
+    // Merge 'tindakan' into 'umum'
+    if (!in_array($poli_tujuan, ['umum', 'gigi', 'vaksin'])) {
         $poli_tujuan = 'umum';
     }
 
-    // Prefix for queue number: U = Umum, G = Gigi, V = Vaksin, T = Tindakan
-    $prefixMap = ['umum' => 'U', 'gigi' => 'G', 'vaksin' => 'V', 'tindakan' => 'T'];
+    // Prefix for queue number: U = Umum (& Tindakan Ringan), G = Gigi, V = Vaksin
+    $prefixMap = ['umum' => 'U', 'gigi' => 'G', 'vaksin' => 'V'];
     $prefix = $prefixMap[$poli_tujuan];
     $today = date('Y-m-d');
 

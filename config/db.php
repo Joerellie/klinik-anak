@@ -223,6 +223,7 @@ function calculateAge($birthDate) {
  * Initialize fallback SQLite database if online server has no cloud DB yet
  */
 function initSqliteFallback($pdo) {
+    // 1. Table users: Khusus Staf & Admin (admin, resepsionis, asisten)
     $pdo->exec("CREATE TABLE IF NOT EXISTS users (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         username TEXT UNIQUE,
@@ -230,15 +231,30 @@ function initSqliteFallback($pdo) {
         nama_lengkap TEXT,
         role TEXT,
         spesialisasi TEXT,
+        no_hp TEXT,
+        email TEXT,
+        status TEXT DEFAULT 'approved',
+        kode_akses TEXT,
+        created_at TEXT
+    );");
+    // 2. Table doctors: Database Khusus Dokter & Bagi Hasil
+    $pdo->exec("CREATE TABLE IF NOT EXISTS doctors (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT UNIQUE,
+        password TEXT,
+        nama_lengkap TEXT,
+        spesialisasi TEXT,
         no_str TEXT,
         no_hp TEXT,
         email TEXT,
+        persen_bagi_hasil INTEGER DEFAULT 60,
         status TEXT DEFAULT 'approved',
         kode_akses TEXT,
         verified_at TEXT,
         verified_by TEXT,
         created_at TEXT
     );");
+    // 3. Table patients: Database Khusus Pasien
     $pdo->exec("CREATE TABLE IF NOT EXISTS patients (id INTEGER PRIMARY KEY AUTOINCREMENT, kode_rm TEXT UNIQUE, nama_anak TEXT, nik TEXT, tanggal_lahir TEXT, jenis_kelamin TEXT, nama_ortu TEXT, no_hp TEXT, alamat TEXT, golongan_darah TEXT, riwayat_alergi TEXT, created_at TEXT);");
     $pdo->exec("CREATE TABLE IF NOT EXISTS queues (id INTEGER PRIMARY KEY AUTOINCREMENT, nomor_antrean TEXT, id_pasien INTEGER, poli_tujuan TEXT, keluhan_awal TEXT, status TEXT, estimasi_menit INTEGER, waktu_daftar TEXT, waktu_panggil_asisten TEXT, waktu_selesai_asisten TEXT, waktu_panggil_dokter TEXT, waktu_selesai_dokter TEXT, waktu_selesai_kasir TEXT);");
     $pdo->exec("CREATE TABLE IF NOT EXISTS vital_signs (id INTEGER PRIMARY KEY AUTOINCREMENT, id_antrean INTEGER, id_pasien INTEGER, id_asisten INTEGER, tensi_darah TEXT, berat_badan REAL, tinggi_badan REAL, suhu_tubuh REAL, lingkar_kepala REAL, status_gizi TEXT, catatan_asisten TEXT, created_at TEXT);");
@@ -246,17 +262,22 @@ function initSqliteFallback($pdo) {
     $pdo->exec("CREATE TABLE IF NOT EXISTS medical_records (id INTEGER PRIMARY KEY AUTOINCREMENT, id_antrean INTEGER, id_pasien INTEGER, id_dokter INTEGER, anamnesis TEXT, pemeriksaan_fisik TEXT, diagnosis TEXT, catatan_gigi TEXT, tindakan_medis TEXT, resep_obat TEXT, edukasi_ortu TEXT, jadwal_kontrol TEXT, biaya_layanan INTEGER, created_at TEXT);");
     $pdo->exec("CREATE TABLE IF NOT EXISTS vaccination_records (id INTEGER PRIMARY KEY AUTOINCREMENT, id_pasien INTEGER, id_antrean INTEGER, id_dokter INTEGER, nama_vaksin TEXT, dosis_ke INTEGER, nomor_batch TEXT, tanggal_vaksin TEXT, jadwal_vaksin_berikutnya TEXT, catatan_reaksi TEXT, created_at TEXT);");
     $pdo->exec("CREATE TABLE IF NOT EXISTS medicines_stock (id INTEGER PRIMARY KEY AUTOINCREMENT, kode TEXT UNIQUE, nama_item TEXT, kategori TEXT, stok INTEGER, min_stok INTEGER, satuan TEXT, harga_satuan INTEGER, deskripsi TEXT, updated_at TEXT);");
-    $pdo->exec("CREATE TABLE IF NOT EXISTS transactions (id INTEGER PRIMARY KEY AUTOINCREMENT, no_nota TEXT UNIQUE, id_antrean INTEGER, id_pasien INTEGER, id_kasir INTEGER, biaya_konsultasi INTEGER, biaya_tindakan INTEGER, biaya_obat_vaksin INTEGER, biaya_admin INTEGER, total_biaya INTEGER, metode_pembayaran TEXT, status_bayar TEXT, catatan TEXT, waktu_bayar TEXT, created_at TEXT);");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS transactions (id INTEGER PRIMARY KEY AUTOINCREMENT, no_nota TEXT UNIQUE, id_antrean INTEGER, id_pasien INTEGER, id_dokter INTEGER, id_kasir INTEGER, biaya_konsultasi INTEGER, biaya_tindakan INTEGER, biaya_obat_vaksin INTEGER, biaya_admin INTEGER, total_biaya INTEGER, persen_bagi_hasil INTEGER DEFAULT 60, bagi_hasil_dokter INTEGER DEFAULT 0, bagian_klinik INTEGER DEFAULT 0, metode_pembayaran TEXT, status_bayar TEXT, catatan TEXT, waktu_bayar TEXT, created_at TEXT);");
 
-    // Super Admin: Aldrich Joerellie with Code 040207
+    // Super Admin & Staff (users)
     $adminHash = password_hash('040207', PASSWORD_BCRYPT);
     $staffHash = password_hash('password123', PASSWORD_BCRYPT);
+    $docHash = password_hash('DOK-04020', PASSWORD_BCRYPT);
+
     $pdo->exec("INSERT OR IGNORE INTO users (username, password, nama_lengkap, role, spesialisasi, status, kode_akses) VALUES
         ('admin', '$adminHash', 'Aldrich Joerellie', 'admin', 'Super Admin & Owner', 'approved', '040207'),
         ('aldrich', '$adminHash', 'Aldrich Joerellie', 'admin', 'Super Admin & Owner', 'approved', '040207'),
         ('resepsionis', '$staffHash', 'Kristoforus Vieri, S.Kom', 'resepsionis', 'Front Office & Kasir', 'approved', NULL),
-        ('asisten1', '$staffHash', 'Juan Darren, A.Md.Kep', 'asisten', 'Asisten Medis 1', 'approved', NULL),
-        ('dokter', '$staffHash', 'dr. Aldrich Joerellie, Sp.A', 'dokter', 'Dokter Spesialis Anak', 'approved', 'DOK-04020');");
+        ('asisten1', '$staffHash', 'Juan Darren, A.Md.Kep', 'asisten', 'Asisten Medis 1', 'approved', NULL);");
+
+    // Doctors (doctors)
+    $pdo->exec("INSERT OR IGNORE INTO doctors (id, username, password, nama_lengkap, spesialisasi, no_str, no_hp, persen_bagi_hasil, status, kode_akses) VALUES
+        (4, 'dokter', '$docHash', 'dr. Aldrich Joerellie, Sp.A, B.Med', 'Dokter Spesialis Anak & Bedah Minor', 'STR-3374-04020', '081200000001', 60, 'approved', 'DOK-04020');");
 
     // Seed dummy patients
     $pdo->exec("INSERT OR IGNORE INTO patients (id, kode_rm, nama_anak, nik, tanggal_lahir, jenis_kelamin, nama_ortu, no_hp, alamat, golongan_darah, riwayat_alergi) VALUES

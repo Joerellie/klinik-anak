@@ -489,6 +489,37 @@ require_once __DIR__ . '/config/db.php';
         </button>
       </div>
 
+      <!-- Doctor Personal Revenue Share Card (Bagi Hasil Dokter Hari Ini) -->
+      <div id="dokter-share-summary-card" class="bento-card p-5 bg-gradient-to-r from-indigo-50 via-white to-emerald-50 border border-indigo-200 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-lg shadow-sm">
+            <i class="fa-solid fa-hand-holding-dollar"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h4 class="font-extrabold text-sm text-slate-900">Ringkasan Bagi Hasil Dokter Hari Ini</h4>
+              <span id="doc-share-persen-badge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">60% Jasa Medis</span>
+            </div>
+            <p id="doc-share-name" class="text-xs text-slate-600 mt-0.5">Memuat data dokter...</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-4 text-xs">
+          <div class="bg-white px-4 py-2 rounded-2xl border border-slate-200 shadow-2xs">
+            <span class="text-slate-400 font-semibold block text-[10px] uppercase">Pasien Diperiksa</span>
+            <strong id="doc-share-pasien" class="text-sm font-extrabold text-slate-900">0 Pasien</strong>
+          </div>
+          <div class="bg-white px-4 py-2 rounded-2xl border border-emerald-200 shadow-2xs">
+            <span class="text-emerald-700 font-semibold block text-[10px] uppercase">Bagi Hasil Cair (Lunas)</span>
+            <strong id="doc-share-lunas" class="text-base font-extrabold text-emerald-700">Rp 0</strong>
+          </div>
+          <div class="bg-white px-4 py-2 rounded-2xl border border-indigo-200 shadow-2xs">
+            <span class="text-indigo-700 font-semibold block text-[10px] uppercase">Estimasi Total (+Kasir)</span>
+            <strong id="doc-share-estimasi" class="text-sm font-extrabold text-indigo-800">Rp 0</strong>
+          </div>
+        </div>
+      </div>
+
 
       <!-- Doctor Ready Queues Table -->
       <div class="bento-card p-6 bg-white border-l-4 border-l-cyan-600">
@@ -654,15 +685,34 @@ require_once __DIR__ . '/config/db.php';
 
 
     <!-- ======================================================== -->
-    <!-- PANEL 5: LAPORAN KEUANGAN & HARIAN                        -->
+    <!-- PANEL 5: LAPORAN KEUANGAN, BAGI HASIL DOKTER & HARIAN    -->
     <!-- ======================================================== -->
     <div id="panel-laporan" class="admin-view-panel space-y-6 hidden">
       <div id="daily-report-container" class="space-y-6">
+
+        <!-- Filter Header -->
+        <div class="bento-card p-5 bg-white flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="font-extrabold text-lg text-slate-900">Laporan Keuangan & Bagi Hasil Dokter</h3>
+            <p class="text-xs text-slate-500">Pemantauan omzet klinik, rincian jasa konsultasi/tindakan/farmasi, dan pembagian hasil dokter otomatis</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 no-print">
+            <button type="button" id="btn-rep-scope-today" onclick="loadDailyReport('today')" class="px-3.5 py-1.5 rounded-xl bg-cyan-700 text-white text-xs font-bold shadow-xs">
+              Hari Ini
+            </button>
+            <button type="button" id="btn-rep-scope-all" onclick="loadDailyReport('all')" class="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">
+              Semua Riwayat
+            </button>
+            <button onclick="window.print()" class="px-3.5 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold flex items-center gap-1.5">
+              <i class="fa-solid fa-print"></i> Cetak Laporan
+            </button>
+          </div>
+        </div>
         
-        <!-- Summary Cards Row -->
+        <!-- Summary Cards Row 1 (Revenue Breakdown) -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div class="bento-card p-5 bg-white border-l-4 border-l-emerald-500">
-            <div class="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Omzet Kasir Hari Ini</div>
+            <div class="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Omzet Kasir (Lunas)</div>
             <div id="rep-total-omzet" class="text-2xl font-extrabold text-emerald-700 mt-1">Rp 0</div>
             <div id="rep-total-pasien" class="text-xs text-slate-500 mt-1">0 Transaksi Selesai</div>
           </div>
@@ -687,7 +737,62 @@ require_once __DIR__ . '/config/db.php';
             <div id="rep-omzet-obat" class="text-xl font-bold text-slate-800 mt-1">Rp 0</div>
             <div class="text-xs text-slate-500 mt-1">Farmasi & Imunisasi Anak</div>
           </div>
+        </div>
 
+        <!-- Summary Cards Row 2 (Bagi Hasil Dokter vs Bagian Bersih Klinik) -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bento-card p-5 bg-gradient-to-r from-indigo-900 to-purple-900 text-white shadow-md flex items-center justify-between">
+            <div>
+              <div class="text-xs font-bold text-indigo-200 uppercase tracking-wider">Total Bagi Hasil Dokter (Hak Dokter)</div>
+              <div id="rep-total-bagi-hasil" class="text-2xl font-black text-white mt-1">Rp 0</div>
+              <div class="text-[11px] text-indigo-200 mt-1">Dihitung dari % bagi hasil x (Jasa Konsultasi + Tindakan Medis/Gigi)</div>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-white/10 text-indigo-200 flex items-center justify-center text-xl">
+              <i class="fa-solid fa-user-doctor"></i>
+            </div>
+          </div>
+
+          <div class="bento-card p-5 bg-gradient-to-r from-emerald-800 to-teal-900 text-white shadow-md flex items-center justify-between">
+            <div>
+              <div class="text-xs font-bold text-emerald-200 uppercase tracking-wider">Pendapatan Bersih Klinik (Bagian Klinik)</div>
+              <div id="rep-total-bagian-klinik" class="text-2xl font-black text-white mt-1">Rp 0</div>
+              <div class="text-[11px] text-emerald-200 mt-1">Sisa jasa medis + 100% Farmasi/Vaksin + Biaya Administrasi</div>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-white/10 text-emerald-200 flex items-center justify-center text-xl">
+              <i class="fa-solid fa-hospital"></i>
+            </div>
+          </div>
+        </div>
+
+        <!-- Doctor Revenue Share Breakdown Table -->
+        <div class="bento-card p-6 bg-white border-t-4 border-t-indigo-600">
+          <div class="flex items-center justify-between pb-4 border-b border-slate-100 mb-4">
+            <div>
+              <h3 class="font-extrabold text-lg text-slate-900">Rekapitulasi Bagi Hasil per Dokter</h3>
+              <p class="text-xs text-slate-500">Rincian hak pendapatan masing-masing dokter dari database dokter berdasarkan pasien yang telah lunas</p>
+            </div>
+            <span class="px-3 py-1 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 text-xs font-bold">
+              <i class="fa-solid fa-percent mr-1"></i> Otomatis dari Tabel Doctors
+            </span>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-400 uppercase tracking-wider bg-slate-50/50">
+                  <th class="p-3">Nama Dokter</th>
+                  <th class="p-3">Pasien Lunas</th>
+                  <th class="p-3">Total Jasa (Konsul+Tindakan)</th>
+                  <th class="p-3">% Share</th>
+                  <th class="p-3">Pendapatan Dokter</th>
+                  <th class="p-3">Bagian Klinik</th>
+                </tr>
+              </thead>
+              <tbody id="rep-doctor-shares-table">
+                <tr><td colspan="6" class="p-6 text-center text-xs text-slate-400">Memuat rekap bagi hasil dokter...</td></tr>
+              </tbody>
+            </table>
+          </div>
         </div>
 
 
@@ -695,13 +800,9 @@ require_once __DIR__ . '/config/db.php';
         <div class="bento-card p-6 bg-white">
           <div class="flex items-center justify-between pb-4 border-b border-slate-100 mb-4">
             <div>
-              <h3 class="font-extrabold text-lg text-slate-900">Rekap Transaksi Kasir Hari Ini</h3>
-              <p class="text-xs text-slate-500">Daftar pembayaran nota tagihan pasien lunas & menunggu bayar</p>
+              <h3 class="font-extrabold text-lg text-slate-900">Rincian Transaksi & Pembagian Hasil</h3>
+              <p class="text-xs text-slate-500">Daftar pembayaran nota tagihan pasien lunas & menunggu bayar beserta porsi bagi hasilnya</p>
             </div>
-
-            <button onclick="window.print()" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold flex items-center gap-1.5 no-print">
-              <i class="fa-solid fa-print"></i> Cetak Rekap Laporan
-            </button>
           </div>
 
 
@@ -710,15 +811,17 @@ require_once __DIR__ . '/config/db.php';
               <thead>
                 <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-400 uppercase tracking-wider bg-slate-50/50">
                   <th class="p-3">No. Nota</th>
-                  <th class="p-3">Antrean</th>
-                  <th class="p-3">Nama Pasien Anak</th>
+                  <th class="p-3">Pasien & Antrean</th>
                   <th class="p-3">Poli</th>
-                  <th class="p-3">Total Biaya</th>
+                  <th class="p-3">Dokter Pemeriksa</th>
+                  <th class="p-3">Total Tagihan</th>
+                  <th class="p-3">Bagi Hasil Dokter</th>
+                  <th class="p-3">Bagian Klinik</th>
                   <th class="p-3">Status</th>
                 </tr>
               </thead>
               <tbody id="rep-transactions-table">
-                <tr><td colspan="6" class="p-6 text-center text-xs text-slate-400">Memuat transaksi...</td></tr>
+                <tr><td colspan="8" class="p-6 text-center text-xs text-slate-400">Memuat transaksi...</td></tr>
               </tbody>
             </table>
           </div>
@@ -781,12 +884,12 @@ require_once __DIR__ . '/config/db.php';
         </div>
       </div>
 
-      <!-- Table 2: Daftar Dokter Resmi Terverifikasi & Kode Akses -->
+      <!-- Table 2: Daftar Dokter Resmi Terverifikasi & Kode Akses + Bagi Hasil -->
       <div class="bento-card p-6 bg-white border-l-4 border-l-emerald-500">
         <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
           <div>
-            <h3 class="font-extrabold text-base text-slate-900">Daftar Dokter Resmi Aktif & Kode Akses Login</h3>
-            <p class="text-xs text-slate-500">Daftar dokter yang telah disetujui beserta kode permanen yang dipegang dokter untuk login</p>
+            <h3 class="font-extrabold text-base text-slate-900">Database Dokter Resmi (`doctors`) — Kode Akses & Pengaturan Bagi Hasil</h3>
+            <p class="text-xs text-slate-500">Kelola dokter yang telah diverifikasi, kode masuk permanen, serta persentase bagi hasil (%) jasa medis dokter</p>
           </div>
         </div>
 
@@ -799,12 +902,13 @@ require_once __DIR__ . '/config/db.php';
                 <th class="p-3">No. STR / SIP</th>
                 <th class="p-3">Spesialisasi</th>
                 <th class="p-3">Kode Masuk Permanen</th>
+                <th class="p-3">% Bagi Hasil</th>
                 <th class="p-3">Status</th>
                 <th class="p-3 text-right">Opsi</th>
               </tr>
             </thead>
             <tbody id="table-approved-doctors">
-              <tr><td colspan="7" class="p-6 text-center text-xs text-slate-400">Memuat data dokter...</td></tr>
+              <tr><td colspan="8" class="p-6 text-center text-xs text-slate-400">Memuat data dokter...</td></tr>
             </tbody>
           </table>
         </div>
@@ -982,6 +1086,12 @@ require_once __DIR__ . '/config/db.php';
 
         <!-- PANE A: PEMERIKSAAN UMUM -->
         <div id="emr-pane-umum" class="emr-tab-pane space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Dokter Pemeriksa (Untuk Rekam Medis & Bagi Hasil):</label>
+            <select name="id_dokter" id="emr-id-dokter" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-800 focus:ring-2 focus:ring-cyan-500">
+              <option value="4">dr. Aldrich Joerellie, Sp.A, B.Med (60%)</option>
+            </select>
+          </div>
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
               <label class="block text-xs font-bold text-slate-700">Diagnosis Utama (ICD-10 Anak) <span class="text-rose-500">*</span></label>
@@ -1707,6 +1817,100 @@ require_once __DIR__ . '/config/db.php';
             Mengerti & Tutup
           </button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8. Modal Create Queue (Resepsionis: 3 Poli - Umum & Tindakan, Gigi, Vaksin) -->
+  <div id="modal-create-queue" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-100">
+        <h3 class="font-extrabold text-slate-900 text-lg">Terbitkan Nomor Antrean</h3>
+        <button type="button" onclick="closeCreateQueueModal()" class="text-slate-400 hover:text-slate-600">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <form onsubmit="submitIssueQueue(event)" class="mt-4 space-y-4">
+        <input type="hidden" id="queue-modal-pasien-id" name="id_pasien">
+        <div id="queue-modal-pasien-info" class="p-3 rounded-2xl bg-cyan-50/70 border border-cyan-200"></div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">Pilih Poli Tujuan:</label>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <label class="flex items-center gap-2 p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
+              <input type="radio" name="poli_tujuan" value="umum" checked class="text-cyan-600">
+              <div>
+                <span class="text-xs font-bold block">Poli Umum</span>
+                <span class="text-[10px] text-slate-400">Umum & Tindakan</span>
+              </div>
+            </label>
+            <label class="flex items-center gap-2 p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
+              <input type="radio" name="poli_tujuan" value="gigi" class="text-cyan-600">
+              <div>
+                <span class="text-xs font-bold block">Poli Gigi</span>
+                <span class="text-[10px] text-slate-400">Gigi Anak</span>
+              </div>
+            </label>
+            <label class="flex items-center gap-2 p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
+              <input type="radio" name="poli_tujuan" value="vaksin" class="text-cyan-600">
+              <div>
+                <span class="text-xs font-bold block">Poli Vaksin</span>
+                <span class="text-[10px] text-slate-400">Imunisasi Anak</span>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Keluhan / Alasan Kunjungan:</label>
+          <textarea name="keluhan_awal" rows="2" placeholder="Contoh: Demam sejak kemarin, batuk pilek, atau perlu nebulizer"
+                    class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-cyan-500"></textarea>
+        </div>
+
+        <div class="pt-3 flex items-center justify-end gap-2 border-t border-slate-100">
+          <button type="button" onclick="closeCreateQueueModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">
+            Batal
+          </button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-xs font-bold bg-cyan-700 text-white hover:bg-cyan-800 shadow-sm">
+            Terbitkan Antrean
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 9. Modal Print Ticket -->
+  <div id="modal-ticket-print" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 printable-area">
+      <div class="text-center pb-4 border-b border-dashed border-slate-300">
+        <div class="w-10 h-10 rounded-xl bg-cyan-600 text-white flex items-center justify-center text-lg mx-auto mb-1">
+          <i class="fa-solid fa-heart-pulse"></i>
+        </div>
+        <div class="font-extrabold text-base text-slate-900">Klinik Anak Happy</div>
+        <div class="text-[11px] text-slate-500">“Penuh Harapan” — Jam: 08.00 - 17.00</div>
+        <div id="ticket-print-poli" class="text-xs font-bold text-cyan-800 mt-2 uppercase tracking-wider bg-cyan-50 py-1 rounded-lg">Poli Umum</div>
+      </div>
+
+      <div class="text-center py-6">
+        <div class="text-xs text-slate-500 font-medium">Nomor Antrean Anda:</div>
+        <div id="ticket-print-number" class="text-5xl font-black text-slate-900 my-2 font-mono">U-001</div>
+        <div class="text-xs font-semibold text-slate-700" id="ticket-print-name">Kenzo Pratama</div>
+        <div class="text-[11px] text-slate-500">RM: <span id="ticket-print-rm">RM-2026-0001</span> • Usia: <span id="ticket-print-age">5 thn</span></div>
+      </div>
+
+      <div class="text-[10px] text-slate-400 text-center border-t border-dashed border-slate-300 pt-3 space-y-1">
+        <div>Waktu Cetak: <span id="ticket-print-date">-</span></div>
+        <div>Harap menunggu panggilan di ruang tunggu ramah anak.</div>
+      </div>
+
+      <div class="mt-6 flex items-center justify-between no-print">
+        <button type="button" onclick="closePrintTicketModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">
+          Tutup
+        </button>
+        <button type="button" onclick="window.print()" class="px-5 py-2 rounded-xl text-xs font-bold bg-cyan-700 text-white hover:bg-cyan-800">
+          <i class="fa-solid fa-print mr-1.5"></i> Cetak Struk
+        </button>
       </div>
     </div>
   </div>

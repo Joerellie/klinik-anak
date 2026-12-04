@@ -43,20 +43,20 @@ if ($action === 'detail') {
     $patient['usia_formatted'] = $ageInfo['text'];
     $patient['usia_tahun'] = $ageInfo['years'];
 
-    // Medical records history
-    $mrStmt = $pdo->prepare("SELECT mr.*, u.nama_lengkap AS nama_dokter, q.nomor_antrean, q.poli_tujuan
+    // Medical records history (joined to dedicated `doctors` table)
+    $mrStmt = $pdo->prepare("SELECT mr.*, d.nama_lengkap AS nama_dokter, q.nomor_antrean, q.poli_tujuan
                              FROM medical_records mr
-                             LEFT JOIN users u ON mr.id_dokter = u.id
+                             LEFT JOIN doctors d ON mr.id_dokter = d.id
                              LEFT JOIN queues q ON mr.id_antrean = q.id
                              WHERE mr.id_pasien = ?
                              ORDER BY mr.id DESC");
     $mrStmt->execute([$id]);
     $patient['medical_records'] = $mrStmt->fetchAll();
 
-    // Vaccination history
-    $vacStmt = $pdo->prepare("SELECT vr.*, u.nama_lengkap AS nama_dokter
+    // Vaccination history (joined to dedicated `doctors` table)
+    $vacStmt = $pdo->prepare("SELECT vr.*, d.nama_lengkap AS nama_dokter
                               FROM vaccination_records vr
-                              LEFT JOIN users u ON vr.id_dokter = u.id
+                              LEFT JOIN doctors d ON vr.id_dokter = d.id
                               WHERE vr.id_pasien = ?
                               ORDER BY vr.tanggal_vaksin DESC");
     $vacStmt->execute([$id]);
@@ -103,13 +103,13 @@ if ($action === 'history_log') {
 
     // Fetch all queues (visits) for this patient with complaints, vitals, medical records, and billing
     $qStmt = $pdo->prepare("SELECT q.*,
-                                   u_dok.nama_lengkap AS nama_dokter,
+                                   d.nama_lengkap AS nama_dokter,
                                    mr.anamnesis, mr.pemeriksaan_fisik, mr.diagnosis, mr.catatan_gigi, mr.tindakan_medis, mr.resep_obat, mr.edukasi_ortu, mr.jadwal_kontrol, mr.biaya_layanan,
                                    vs.tensi_darah, vs.berat_badan, vs.tinggi_badan, vs.suhu_tubuh, vs.lingkar_kepala, vs.status_gizi, vs.catatan_asisten, vs.created_at AS vital_created_at,
                                    tx.no_nota, tx.total_biaya, tx.status_bayar, tx.metode_pembayaran
                             FROM queues q
                             LEFT JOIN medical_records mr ON q.id = mr.id_antrean
-                            LEFT JOIN users u_dok ON mr.id_dokter = u_dok.id
+                            LEFT JOIN doctors d ON mr.id_dokter = d.id
                             LEFT JOIN vital_signs vs ON q.id = vs.id_antrean
                             LEFT JOIN transactions tx ON q.id = tx.id_antrean
                             WHERE q.id_pasien = ?
@@ -190,9 +190,9 @@ if ($action === 'history_log') {
     unset($v);
 
     // Fetch all vaccination records
-    $vacStmt = $pdo->prepare("SELECT vr.*, u.nama_lengkap AS nama_dokter, q.nomor_antrean
+    $vacStmt = $pdo->prepare("SELECT vr.*, d.nama_lengkap AS nama_dokter, q.nomor_antrean
                               FROM vaccination_records vr
-                              LEFT JOIN users u ON vr.id_dokter = u.id
+                              LEFT JOIN doctors d ON vr.id_dokter = d.id
                               LEFT JOIN queues q ON vr.id_antrean = q.id
                               WHERE vr.id_pasien = ?
                               ORDER BY vr.tanggal_vaksin DESC");

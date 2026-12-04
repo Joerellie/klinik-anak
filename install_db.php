@@ -1,7 +1,12 @@
 <?php
 /**
- * Database Initialization Script for Klinik Anak Happy
- * Updates schema for Super Admin (Aldrich Joerellie - 040207) and Doctor Verification Flow
+ * Database Initialization & Migration Script for Klinik Anak Happy
+ * - Memisahkan database:
+ *   1. `users`   : Admin & Staf Operasional (Resepsionis, Asisten Medis)
+ *   2. `doctors` : Database Khusus Dokter (STR/SIP, Kode Akses, & % Bagi Hasil)
+ *   3. `patients`: Database Khusus Pasien Anak (< 15 Tahun)
+ * - Menggabungkan Poli Tindakan Ringan ke Poli Umum ('umum', 'gigi', 'vaksin')
+ * - Menambahkan fitur Bagi Hasil Dokter pada `transactions`
  */
 
 $host = 'localhost';
@@ -19,7 +24,7 @@ try {
 
     $pdo->exec("USE klinik_anak_happy");
 
-    // Table 1: users
+    // Table 1: users (Khusus Admin & Staf: resepsionis, asisten, admin)
     $pdo->exec("CREATE TABLE IF NOT EXISTS users (
         id INT AUTO_INCREMENT PRIMARY KEY,
         username VARCHAR(50) UNIQUE NOT NULL,
@@ -37,17 +42,58 @@ try {
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
 
-    // Ensure columns exist on already created tables
-    $cols = $pdo->query("SHOW COLUMNS FROM users")->fetchAll(PDO::FETCH_COLUMN);
-    if (!in_array('no_str', $cols)) $pdo->exec("ALTER TABLE users ADD COLUMN no_str VARCHAR(50) DEFAULT NULL AFTER spesialisasi");
-    if (!in_array('no_hp', $cols)) $pdo->exec("ALTER TABLE users ADD COLUMN no_hp VARCHAR(25) DEFAULT NULL AFTER no_str");
-    if (!in_array('email', $cols)) $pdo->exec("ALTER TABLE users ADD COLUMN email VARCHAR(100) DEFAULT NULL AFTER no_hp");
-    if (!in_array('status', $cols)) $pdo->exec("ALTER TABLE users ADD COLUMN status ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'approved' AFTER email");
-    if (!in_array('kode_akses', $cols)) $pdo->exec("ALTER TABLE users ADD COLUMN kode_akses VARCHAR(50) DEFAULT NULL AFTER status");
-    if (!in_array('verified_at', $cols)) $pdo->exec("ALTER TABLE users ADD COLUMN verified_at DATETIME DEFAULT NULL AFTER kode_akses");
-    if (!in_array('verified_by', $cols)) $pdo->exec("ALTER TABLE users ADD COLUMN verified_by VARCHAR(100) DEFAULT NULL AFTER verified_at");
+    // Table 1B: doctors (Database Khusus Dokter + Pengaturan Bagi Hasil)
+    $pdo->exec("CREATE TABLE IF NOT EXISTS doctors (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        username VARCHAR(50) UNIQUE NOT NULL,
+        password VARCHAR(255) NOT NULL,
+        nama_lengkap VARCHAR(100) NOT NULL,
+        spesialisasi VARCHAR(100) DEFAULT 'Dokter Spesialis Anak (Sp.A)',
+        no_str VARCHAR(50) DEFAULT NULL,
+        no_hp VARCHAR(25) DEFAULT NULL,
+        email VARCHAR(100) DEFAULT NULL,
+        persen_bagi_hasil INT NOT NULL DEFAULT 60,
+        status ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
+        kode_akses VARCHAR(50) DEFAULT NULL,
+        verified_at DATETIME DEFAULT NULL,
+        verified_by VARCHAR(100) DEFAULT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
 
-    // Table 2: patients
+    // Ensure persen_bagi_hasil exists if doctors table existed previously
+    $dCols = $pdo->query("SHOW COLUMNS FROM doctors")->fetchAll(PDO::FETCH_COLUMN);
+    if (!in_array('persen_bagi_hasil', $dCols)) {
+        $pdo->exec("ALTER TABLE doctors ADD COLUMN persen_bagi_hasil INT NOT NULL DEFAULT 60 AFTER email");
+    }
+
+    // Migrate existing doctors from `users` into `doctors` (preserving their exact ID so medical_records.id_dokter stays intact!)
+    $oldDoctors = $pdo->query("SELECT * FROM users WHERE role = 'dokter'")->fetchAll(PDO::FETCH_ASSOC);
+    if (!empty($oldDoctors)) {
+        $migStmt = $pdo->prepare("INSERT IGNORE INTO doctors (id, username, password, nama_lengkap, spesialisasi, no_str, no_hp, email, persen_bagi_hasil, status, kode_akses, verified_at, verified_by, created_at)
+                                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 60, ?, ?, ?, ?, ?)");
+        foreach ($oldDoctors as $doc) {
+            $migStmt->execute([
+                $doc['id'],
+                $doc['username'],
+                $doc['password'],
+                $doc['nama_lengkap'],
+                $doc['spesialisasi'] ?: 'Dokter Spesialis Anak (Sp.A)',
+                $doc['no_str'],
+                $doc['no_hp'],
+                $doc['email'],
+                $doc['status'] ?: 'approved',
+                $doc['kode_akses'],
+                $doc['verified_at'],
+                $doc['verified_by'],
+                $doc['created_at']
+            ]);
+        }
+        // Remove migrated doctor rows from users so `users` only stores Admin & Staff
+        $pdo->exec("DELETE FROM users WHERE role = 'dokter'");
+        echo "Migrated " . count($oldDoctors) . " doctor(s) from `users` into dedicated `doctors` table.\n";
+    }
+
+    // Table 2: patients (Database Khusus Pasien Anak)
     $pdo->exec("CREATE TABLE IF NOT EXISTS patients (
         id INT AUTO_INCREMENT PRIMARY KEY,
         kode_rm VARCHAR(25) UNIQUE NOT NULL,
@@ -63,12 +109,12 @@ try {
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
 
-    // Table 3: queues (antrean harian)
+    // Table 3: queues (Antrean Harian: Poli Umum, Poli Gigi, Poli Vaksin - Tindakan Ringan digabung ke Poli Umum)
     $pdo->exec("CREATE TABLE IF NOT EXISTS queues (
         id INT AUTO_INCREMENT PRIMARY KEY,
         nomor_antrean VARCHAR(15) NOT NULL,
         id_pasien INT NOT NULL,
-        poli_tujuan ENUM('umum', 'gigi', 'vaksin', 'tindakan') NOT NULL,
+        poli_tujuan ENUM('umum', 'gigi', 'vaksin') NOT NULL DEFAULT 'umum',
         keluhan_awal TEXT DEFAULT NULL,
         status ENUM('menunggu_asisten', 'ruang_asisten', 'menunggu_dokter', 'ruang_dokter', 'kasir', 'selesai', 'batal') NOT NULL DEFAULT 'menunggu_asisten',
         estimasi_menit INT DEFAULT 15,
@@ -82,6 +128,10 @@ try {
         INDEX(status),
         CONSTRAINT fk_queue_patient FOREIGN KEY (id_pasien) REFERENCES patients(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+
+    // Convert any existing 'tindakan' poli rows to 'umum' and tighten ENUM
+    $pdo->exec("UPDATE queues SET poli_tujuan = 'umum', nomor_antrean = REPLACE(nomor_antrean, 'T-', 'U-') WHERE poli_tujuan = 'tindakan'");
+    $pdo->exec("ALTER TABLE queues MODIFY COLUMN poli_tujuan ENUM('umum', 'gigi', 'vaksin') NOT NULL DEFAULT 'umum'");
 
     // Table 4: vital_signs (pemeriksaan awal asisten dokter)
     $pdo->exec("CREATE TABLE IF NOT EXISTS vital_signs (
@@ -177,18 +227,22 @@ try {
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
 
-    // Table 8: transactions (kasir / pembayaran)
+    // Table 8: transactions (kasir / pembayaran + bagi hasil dokter)
     $pdo->exec("CREATE TABLE IF NOT EXISTS transactions (
         id INT AUTO_INCREMENT PRIMARY KEY,
         no_nota VARCHAR(35) UNIQUE NOT NULL,
         id_antrean INT NOT NULL,
         id_pasien INT NOT NULL,
+        id_dokter INT DEFAULT NULL,
         id_kasir INT DEFAULT NULL,
         biaya_konsultasi INT NOT NULL DEFAULT 75000,
         biaya_tindakan INT NOT NULL DEFAULT 0,
         biaya_obat_vaksin INT NOT NULL DEFAULT 0,
         biaya_admin INT NOT NULL DEFAULT 10000,
         total_biaya INT NOT NULL DEFAULT 85000,
+        persen_bagi_hasil INT NOT NULL DEFAULT 60,
+        bagi_hasil_dokter INT NOT NULL DEFAULT 0,
+        bagian_klinik INT NOT NULL DEFAULT 0,
         metode_pembayaran ENUM('tunai', 'qris', 'debit', 'transfer') DEFAULT 'tunai',
         status_bayar ENUM('belum_bayar', 'lunas') NOT NULL DEFAULT 'belum_bayar',
         catatan VARCHAR(255) DEFAULT NULL,
@@ -198,9 +252,15 @@ try {
         CONSTRAINT fk_tx_patient FOREIGN KEY (id_pasien) REFERENCES patients(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
 
+    $tCols = $pdo->query("SHOW COLUMNS FROM transactions")->fetchAll(PDO::FETCH_COLUMN);
+    if (!in_array('id_dokter', $tCols)) $pdo->exec("ALTER TABLE transactions ADD COLUMN id_dokter INT DEFAULT NULL AFTER id_pasien");
+    if (!in_array('persen_bagi_hasil', $tCols)) $pdo->exec("ALTER TABLE transactions ADD COLUMN persen_bagi_hasil INT NOT NULL DEFAULT 60 AFTER total_biaya");
+    if (!in_array('bagi_hasil_dokter', $tCols)) $pdo->exec("ALTER TABLE transactions ADD COLUMN bagi_hasil_dokter INT NOT NULL DEFAULT 0 AFTER persen_bagi_hasil");
+    if (!in_array('bagian_klinik', $tCols)) $pdo->exec("ALTER TABLE transactions ADD COLUMN bagian_klinik INT NOT NULL DEFAULT 0 AFTER bagi_hasil_dokter");
+
     echo "All tables verified/updated successfully.\n";
 
-    // Set Super Admin Aldrich Joerellie with Kode Masuk 040207
+    // Seed Super Admin Aldrich Joerellie (Kode: 040207) & Staff into `users`
     $adminHash = password_hash('040207', PASSWORD_BCRYPT);
     $staffHash = password_hash('password123', PASSWORD_BCRYPT);
     $docHash = password_hash('DOK-04020', PASSWORD_BCRYPT);
@@ -209,19 +269,39 @@ try {
         VALUES (?, ?, ?, ?, ?, 'approved', ?)
         ON DUPLICATE KEY UPDATE password = VALUES(password), nama_lengkap = VALUES(nama_lengkap), role = VALUES(role), spesialisasi = VALUES(spesialisasi), status = 'approved', kode_akses = VALUES(kode_akses)");
 
-    // Super Admin: Aldrich Joerellie (kode: 040207)
     $upsertUser->execute(['admin', $adminHash, 'Aldrich Joerellie', 'admin', 'Super Admin & Owner Klinik', '040207']);
     $upsertUser->execute(['aldrich', $adminHash, 'Aldrich Joerellie', 'admin', 'Super Admin & Owner Klinik', '040207']);
-
-    // Staff & Demo Doctor
     $upsertUser->execute(['resepsionis', $staffHash, 'Kristoforus Vieri, S.Kom', 'resepsionis', 'Front Office & Kasir', NULL]);
     $upsertUser->execute(['asisten1', $staffHash, 'Juan Darren, A.Md.Kep', 'asisten', 'Asisten Medis 1 (Poli Anak)', NULL]);
     $upsertUser->execute(['asisten2', $staffHash, 'Siti Nurhaliza, A.Md.Kep', 'asisten', 'Asisten Medis 2 (Poli Gigi & Vaksin)', NULL]);
-    $upsertUser->execute(['dokter', $docHash, 'dr. Aldrich Joerellie, Sp.A, B.Med', 'dokter', 'Dokter Spesialis Anak & Bedah Minor', 'DOK-04020']);
 
-    echo "Users updated! Super Admin Aldrich Joerellie set with code 040207.\n";
+    // Seed Default Doctor into dedicated `doctors` table
+    $chkDoc = $pdo->prepare("SELECT id FROM doctors WHERE username = 'dokter'");
+    $chkDoc->execute();
+    if (!$chkDoc->fetch()) {
+        $insDoc = $pdo->prepare("INSERT INTO doctors (id, username, password, nama_lengkap, spesialisasi, no_str, no_hp, persen_bagi_hasil, status, kode_akses)
+                                 VALUES (4, 'dokter', ?, 'dr. Aldrich Joerellie, Sp.A, B.Med', 'Dokter Spesialis Anak & Bedah Minor', 'STR-3374-04020', '081200000001', 60, 'approved', 'DOK-04020')
+                                 ON DUPLICATE KEY UPDATE nama_lengkap = VALUES(nama_lengkap)");
+        $insDoc->execute([$docHash]);
+    }
 
-    echo "\n=== Database Migration & Setup Complete! ===\n";
+    // Backfill transactions id_dokter and bagi_hasil_dokter where missing
+    $pdo->exec("UPDATE transactions tx
+                LEFT JOIN medical_records mr ON tx.id_antrean = mr.id_antrean
+                LEFT JOIN doctors d ON mr.id_dokter = d.id
+                SET tx.id_dokter = COALESCE(tx.id_dokter, d.id, 4),
+                    tx.persen_bagi_hasil = COALESCE(d.persen_bagi_hasil, tx.persen_bagi_hasil, 60)
+                WHERE tx.id_dokter IS NULL");
+    $pdo->exec("UPDATE transactions
+                SET bagi_hasil_dokter = ROUND((biaya_konsultasi + biaya_tindakan) * (persen_bagi_hasil / 100.0)),
+                    bagian_klinik = total_biaya - ROUND((biaya_konsultasi + biaya_tindakan) * (persen_bagi_hasil / 100.0))
+                WHERE bagi_hasil_dokter = 0 AND total_biaya > 0");
+
+    // Fix any medical_records whose id_dokter pointed to a non-doctor user (like id=2 asisten1)
+    $pdo->exec("UPDATE medical_records SET id_dokter = 4 WHERE id_dokter NOT IN (SELECT id FROM doctors)");
+
+    echo "Separated `users` (Admin & Staff), `doctors` (Doctors & Revenue Share), and `patients` successfully.\n";
+    echo "=== Database Migration & Setup Complete! ===\n";
 
 } catch (PDOException $e) {
     echo "Database Error: " . $e->getMessage() . "\n";

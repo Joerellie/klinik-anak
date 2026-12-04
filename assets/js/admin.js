@@ -337,10 +337,10 @@ function openPrintTicketModal(ticketData) {
 
   const t = ticketData;
   const poliNames = {
-    umum: 'Poli Anak Sakit & Umum',
+    umum: 'Poli Umum & Tindakan',
     gigi: 'Poli Gigi Anak',
     vaksin: 'Poli Vaksin & Imunisasi',
-    tindakan: 'Poli Tindakan Medis Ringan'
+    tindakan: 'Poli Umum & Tindakan'
   };
 
   document.getElementById('ticket-print-poli').textContent = poliNames[t.poli_tujuan] || t.poli_tujuan.toUpperCase();
@@ -960,6 +960,8 @@ async function loadDokterQueues() {
   const completedContainer = document.getElementById('table-dokter-completed');
   if (!container) return;
 
+  loadMyDoctorShare();
+
   try {
     const res = await fetch('api/queues.php?action=list');
     const data = await res.json();
@@ -1060,6 +1062,30 @@ async function loadDokterQueues() {
   }
 }
 
+async function loadMyDoctorShare() {
+  const nameEl = document.getElementById('doc-share-name');
+  const badgeEl = document.getElementById('doc-share-persen-badge');
+  const pasienEl = document.getElementById('doc-share-pasien');
+  const lunasEl = document.getElementById('doc-share-lunas');
+  const estEl = document.getElementById('doc-share-estimasi');
+  if (!nameEl) return;
+
+  try {
+    const docIdParam = (currentUser && currentUser.role === 'dokter') ? `&id_dokter=${currentUser.id}` : '';
+    const res = await fetch(`api/billing.php?action=my_doctor_share${docIdParam}`);
+    const data = await res.json();
+    if (data.success && data.doctor) {
+      const d = data.doctor;
+      const s = data.stats;
+      nameEl.innerHTML = `Dokter Aktif: <strong class="text-slate-900">${d.nama_lengkap}</strong> (${d.spesialisasi || 'Dokter Anak'})`;
+      if (badgeEl) badgeEl.textContent = `${d.persen_bagi_hasil || 60}% Jasa Medis`;
+      if (pasienEl) pasienEl.textContent = `${s.pasien_lunas} Lunas (${s.pasien_pending_kasir} Kasir)`;
+      if (lunasEl) lunasEl.textContent = s.pendapatan_lunas_fmt;
+      if (estEl) estEl.textContent = s.estimasi_total_fmt;
+    }
+  } catch (e) {}
+}
+
 // Open Doctor EMR Workspace Modal
 let activeExamQueueId = null;
 let activeExamPatientId = null;
@@ -1110,6 +1136,21 @@ async function openDoctorWorkspace(idAntrean, noAntrean, namaAnak, usia, poli, b
     </div>
   `;
 
+  // Load Approved Doctors for EMR Doctor Selector
+  const docSelect = document.getElementById('emr-id-dokter');
+  if (docSelect) {
+    try {
+      const dRes = await fetch('api/auth.php?action=list_approved_doctors');
+      const dData = await dRes.json();
+      if (dData.success && dData.data.length > 0) {
+        docSelect.innerHTML = dData.data.map(d => `<option value="${d.id}">${d.nama_lengkap} — Bagi Hasil ${d.persen_bagi_hasil || 60}%</option>`).join('');
+        if (currentUser && currentUser.role === 'dokter') {
+          docSelect.value = currentUser.id;
+        }
+      }
+    } catch (e) {}
+  }
+
   // Load Vaccines & Medicines from Stock for Doctor EMR pickers
   try {
     const sRes = await fetch('api/stock.php?action=list');
@@ -1137,6 +1178,7 @@ async function openDoctorWorkspace(idAntrean, noAntrean, namaAnak, usia, poli, b
     const mrData = await mrRes.json();
     if (mrData.success && mrData.data) {
       const mr = mrData.data;
+      if (docSelect && mr.id_dokter) docSelect.value = mr.id_dokter;
       document.getElementById('emr-diagnosis').value = mr.diagnosis || '';
       document.getElementById('emr-anamnesis').value = mr.anamnesis || '';
       document.getElementById('emr-fisik').value = mr.pemeriksaan_fisik || '';
@@ -1381,6 +1423,7 @@ async function submitDoctorEMR(e) {
 
   const data = {
     id_antrean: id_antrean,
+    id_dokter: document.getElementById('emr-id-dokter')?.value || 0,
     diagnosis: form.diagnosis.value,
     anamnesis: form.anamnesis.value,
     pemeriksaan_fisik: form.pemeriksaan_fisik.value,
@@ -1549,15 +1592,30 @@ async function submitAddStockItem(e) {
 }
 
 // ==========================================
-// 5. DAILY REPORT MODULE
+// 5. DAILY REPORT & BAGI HASIL DOKTER MODULE
 // ==========================================
 
-async function loadDailyReport() {
+let currentReportScope = 'today';
+
+async function loadDailyReport(scope = currentReportScope) {
+  currentReportScope = scope;
   const container = document.getElementById('daily-report-container');
   if (!container) return;
 
+  const btnToday = document.getElementById('btn-rep-scope-today');
+  const btnAll = document.getElementById('btn-rep-scope-all');
+  if (btnToday && btnAll) {
+    if (scope === 'today') {
+      btnToday.className = 'px-3.5 py-1.5 rounded-xl bg-cyan-700 text-white text-xs font-bold shadow-xs';
+      btnAll.className = 'px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold';
+    } else {
+      btnAll.className = 'px-3.5 py-1.5 rounded-xl bg-cyan-700 text-white text-xs font-bold shadow-xs';
+      btnToday.className = 'px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold';
+    }
+  }
+
   try {
-    const res = await fetch('api/billing.php?action=daily_report');
+    const res = await fetch(`api/billing.php?action=daily_report&scope=${encodeURIComponent(scope)}`);
     const data = await res.json();
 
     if (data.success) {
@@ -1569,17 +1627,53 @@ async function loadDailyReport() {
       const adminEl = document.getElementById('rep-omzet-admin');
       if (adminEl) adminEl.textContent = data.summary.omzet_admin_fmt;
 
-      // Table of transactions
+      const bhEl = document.getElementById('rep-total-bagi-hasil');
+      const klEl = document.getElementById('rep-total-bagian-klinik');
+      if (bhEl) bhEl.textContent = data.summary.total_bagi_hasil_dokter_fmt || 'Rp 0';
+      if (klEl) klEl.textContent = data.summary.total_bagian_klinik_fmt || 'Rp 0';
+
+      // Table: Doctor Revenue Shares Breakdown
+      const shareBody = document.getElementById('rep-doctor-shares-table');
+      if (shareBody) {
+        const shares = data.doctor_shares || [];
+        if (shares.length > 0) {
+          shareBody.innerHTML = shares.map(s => `
+            <tr class="hover:bg-indigo-50/40 border-b border-slate-100 text-xs">
+              <td class="p-3">
+                <div class="font-extrabold text-slate-900">${s.nama_dokter}</div>
+                <div class="text-[11px] text-slate-500">${s.spesialisasi || 'Dokter Anak'}</div>
+              </td>
+              <td class="p-3 font-bold text-slate-700">${s.jumlah_pasien_lunas} Lunas <span class="text-slate-400 font-normal">(${s.jumlah_pasien_total} total)</span></td>
+              <td class="p-3 font-bold text-slate-800">${s.total_jasa_medis_fmt}</td>
+              <td class="p-3">
+                <span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 font-extrabold text-[11px]">${s.persen_bagi_hasil}%</span>
+              </td>
+              <td class="p-3 font-extrabold text-indigo-700 text-sm">${s.total_bagi_hasil_dokter_fmt}</td>
+              <td class="p-3 font-bold text-emerald-700">${s.total_bagian_klinik_fmt}</td>
+            </tr>
+          `).join('');
+        } else {
+          shareBody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-xs text-slate-400">Belum ada data dokter aktif.</td></tr>`;
+        }
+      }
+
+      // Table of transactions with Doctor & Split columns
       const txBody = document.getElementById('rep-transactions-table');
       if (txBody) {
         if (data.transactions.length > 0) {
           txBody.innerHTML = data.transactions.map(t => `
             <tr class="hover:bg-slate-50 border-b border-slate-100 text-xs">
               <td class="p-3 font-mono font-bold text-slate-700">${t.no_nota}</td>
-              <td class="p-3 font-mono font-extrabold text-cyan-800">${t.nomor_antrean}</td>
-              <td class="p-3 font-bold text-slate-800">${t.nama_anak} <span class="text-slate-400 font-normal">(${t.kode_rm})</span></td>
-              <td class="p-3 capitalize">${t.poli_tujuan}</td>
-              <td class="p-3 font-bold text-emerald-700">${t.total_biaya_fmt}</td>
+              <td class="p-3">
+                <span class="font-mono font-extrabold text-cyan-800">${t.nomor_antrean}</span> •
+                <span class="font-bold text-slate-800">${t.nama_anak}</span>
+                <div class="text-[10px] text-slate-400">${t.kode_rm}</div>
+              </td>
+              <td class="p-3 capitalize font-semibold">Poli ${t.poli_tujuan}</td>
+              <td class="p-3 font-semibold text-slate-700">${t.nama_dokter || '-'} <span class="text-[10px] text-indigo-600 font-bold">(${t.persen_bagi_hasil || 60}%)</span></td>
+              <td class="p-3 font-bold text-slate-900">${t.total_biaya_fmt}</td>
+              <td class="p-3 font-extrabold text-indigo-700">${t.bagi_hasil_dokter_fmt || 'Rp 0'}</td>
+              <td class="p-3 font-bold text-emerald-700">${t.bagian_klinik_fmt || 'Rp 0'}</td>
               <td class="p-3">
                 <span class="px-2 py-0.5 rounded text-[11px] font-bold ${t.status_bayar === 'lunas' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
                   ${t.status_bayar.toUpperCase()} (${t.metode_pembayaran ? t.metode_pembayaran.toUpperCase() : 'TUNAI'})
@@ -1588,7 +1682,7 @@ async function loadDailyReport() {
             </tr>
           `).join('');
         } else {
-          txBody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-xs text-slate-400">Belum ada transaksi tercatat hari ini.</td></tr>`;
+          txBody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-xs text-slate-400">Belum ada transaksi tercatat pada periode ini.</td></tr>`;
         }
       }
     }
@@ -1846,9 +1940,9 @@ async function loadAdminDoctorsList() {
       `).join('');
     }
 
-    // Render Table 2: Approved Doctors
+    // Render Table 2: Approved Doctors (from dedicated `doctors` table + Bagi Hasil %)
     if (approvedDocs.length === 0) {
-      tableApproved.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-xs text-slate-400">Belum ada dokter yang diverifikasi.</td></tr>`;
+      tableApproved.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-xs text-slate-400">Belum ada dokter yang diverifikasi.</td></tr>`;
     } else {
       tableApproved.innerHTML = approvedDocs.map(d => `
         <tr class="hover:bg-slate-50 border-b border-slate-100 text-xs">
@@ -1862,6 +1956,16 @@ async function loadAdminDoctorsList() {
                 ${d.kode_akses}
               </span>
             ` : '<span class="text-slate-400 italic">-</span>'}
+          </td>
+          <td class="p-3">
+            <div class="inline-flex items-center gap-1">
+              <input type="number" min="0" max="100" id="share-input-${d.id}" value="${d.persen_bagi_hasil ?? 60}"
+                     class="w-14 px-2 py-1 rounded-lg border border-indigo-200 text-center font-extrabold text-indigo-800 bg-indigo-50/50 text-xs">
+              <span class="text-slate-500 font-bold">%</span>
+              <button type="button" onclick="updateDoctorShare(${d.id})" class="px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[10px]" title="Simpan % Bagi Hasil">
+                Simpan
+              </button>
+            </div>
           </td>
           <td class="p-3">
             <span class="px-2.5 py-0.5 rounded-full font-bold text-[11px] ${d.status === 'approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">
@@ -1890,6 +1994,29 @@ async function loadAdminDoctorsList() {
 
   } catch (err) {
     console.error('Failed to load doctors list:', err);
+  }
+}
+
+async function updateDoctorShare(doctorId) {
+  const input = document.getElementById(`share-input-${doctorId}`);
+  if (!input) return;
+  const persen = parseInt(input.value || 60, 10);
+
+  try {
+    const res = await fetch('api/auth.php?action=update_doctor_share', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id_dokter: doctorId, persen_bagi_hasil: persen })
+    });
+    const data = await res.json();
+    if (data.success) {
+      showToast(data.message, 'success');
+      loadDailyReport();
+    } else {
+      showToast(data.error || 'Gagal menyimpan persentase bagi hasil.', 'error');
+    }
+  } catch (e) {
+    showToast('Gagal menyimpan persentase bagi hasil.', 'error');
   }
 }
 

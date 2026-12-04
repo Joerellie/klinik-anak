@@ -5,7 +5,7 @@ header('Content-Type: application/json; charset=utf-8');
 
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
 
-// Save Medical Record from Dokter (Pemeriksaan Umum, Odontogram Gigi, Vaksinasi & Resep Kasir)
+// Save Medical Record from Dokter (Pemeriksaan Umum, Odontogram Gigi, Vaksinasi, Resep & Hitung Bagi Hasil Dokter)
 if ($action === 'save') {
     $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
 
@@ -45,7 +45,26 @@ if ($action === 'save') {
 
     $id_pasien = $queue['id_pasien'];
     $user = getLoggedInUser();
-    $id_dokter = $user['id'] ?? 4;
+
+    // Resolve examining doctor from `doctors` table
+    $requestedDocId = intval($input['id_dokter'] ?? 0);
+    $doctor = null;
+    if ($requestedDocId > 0) {
+        $dStmt = $pdo->prepare("SELECT * FROM doctors WHERE id = ?");
+        $dStmt->execute([$requestedDocId]);
+        $doctor = $dStmt->fetch();
+    } elseif ($user && ($user['role'] ?? '') === 'dokter') {
+        $dStmt = $pdo->prepare("SELECT * FROM doctors WHERE id = ?");
+        $dStmt->execute([$user['id']]);
+        $doctor = $dStmt->fetch();
+    }
+    if (!$doctor) {
+        $dStmt = $pdo->query("SELECT * FROM doctors WHERE status = 'approved' ORDER BY id ASC LIMIT 1");
+        $doctor = $dStmt->fetch();
+    }
+
+    $id_dokter = $doctor ? intval($doctor['id']) : 4;
+    $persen_bagi_hasil = $doctor ? intval($doctor['persen_bagi_hasil'] ?? 60) : 60;
 
     // Insert or update medical record
     $chk = $pdo->prepare("SELECT id FROM medical_records WHERE id_antrean = ?");
@@ -95,26 +114,30 @@ if ($action === 'save') {
         }
     }
 
-    // Create or update transaction / billing invoice for Kasir
+    // Create or update transaction / billing invoice for Kasir + calculate Bagi Hasil Dokter
     $adminFee = 10000;
     $totalBill = $biaya_layanan + $biaya_tindakan + $biaya_obat + $adminFee;
+    $jasaMedisDokter = $biaya_layanan + $biaya_tindakan;
+    $bagi_hasil_dokter = intval(round($jasaMedisDokter * ($persen_bagi_hasil / 100.0)));
+    $bagian_klinik = $totalBill - $bagi_hasil_dokter;
 
     $chkTx = $pdo->prepare("SELECT id, status_bayar FROM transactions WHERE id_antrean = ?");
     $chkTx->execute([$id_antrean]);
     $existTx = $chkTx->fetch();
 
-    $catatanTx = "Poli " . ucfirst($queue['poli_tujuan']) . " - " . $diagnosis;
+    $poliLabel = ($queue['poli_tujuan'] === 'tindakan') ? 'Umum' : ucfirst($queue['poli_tujuan']);
+    $catatanTx = "Poli " . $poliLabel . " - " . $diagnosis;
     if (!empty($nama_vaksin)) {
         $catatanTx .= " (Vaksin: $nama_vaksin)";
     }
 
     if ($existTx) {
-        $txUp = $pdo->prepare("UPDATE transactions SET biaya_konsultasi = ?, biaya_tindakan = ?, biaya_obat_vaksin = ?, total_biaya = ?, catatan = ? WHERE id = ?");
-        $txUp->execute([$biaya_layanan, $biaya_tindakan, $biaya_obat, $totalBill, $catatanTx, $existTx['id']]);
+        $txUp = $pdo->prepare("UPDATE transactions SET id_dokter = ?, biaya_konsultasi = ?, biaya_tindakan = ?, biaya_obat_vaksin = ?, total_biaya = ?, persen_bagi_hasil = ?, bagi_hasil_dokter = ?, bagian_klinik = ?, catatan = ? WHERE id = ?");
+        $txUp->execute([$id_dokter, $biaya_layanan, $biaya_tindakan, $biaya_obat, $totalBill, $persen_bagi_hasil, $bagi_hasil_dokter, $bagian_klinik, $catatanTx, $existTx['id']]);
     } else {
         $noNota = 'NOTA-' . date('Ymd') . '-' . sprintf("%04d", $id_antrean);
-        $txIns = $pdo->prepare("INSERT INTO transactions (no_nota, id_antrean, id_pasien, biaya_konsultasi, biaya_tindakan, biaya_obat_vaksin, biaya_admin, total_biaya, status_bayar, catatan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'belum_bayar', ?)");
-        $txIns->execute([$noNota, $id_antrean, $id_pasien, $biaya_layanan, $biaya_tindakan, $biaya_obat, $adminFee, $totalBill, $catatanTx]);
+        $txIns = $pdo->prepare("INSERT INTO transactions (no_nota, id_antrean, id_pasien, id_dokter, biaya_konsultasi, biaya_tindakan, biaya_obat_vaksin, biaya_admin, total_biaya, persen_bagi_hasil, bagi_hasil_dokter, bagian_klinik, status_bayar, catatan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'belum_bayar', ?)");
+        $txIns->execute([$noNota, $id_antrean, $id_pasien, $id_dokter, $biaya_layanan, $biaya_tindakan, $biaya_obat, $adminFee, $totalBill, $persen_bagi_hasil, $bagi_hasil_dokter, $bagian_klinik, $catatanTx]);
     }
 
     // Advance queue status to 'kasir' if not already paid
@@ -127,16 +150,18 @@ if ($action === 'save') {
     jsonResponse([
         'success' => true,
         'message' => 'Rekam medis selesai disimpan & diteruskan ke Kasir!' . $stockDeductedMsg,
-        'total_tagihan' => $totalBill
+        'total_tagihan' => $totalBill,
+        'bagi_hasil_dokter' => $bagi_hasil_dokter,
+        'bagian_klinik' => $bagian_klinik
     ]);
 }
 
 // Get medical record, vaccine & billing details for a specific queue
 if ($action === 'get_by_queue') {
     $id_antrean = intval($_GET['id_antrean'] ?? 0);
-    $stmt = $pdo->prepare("SELECT mr.*, u.nama_lengkap AS nama_dokter
+    $stmt = $pdo->prepare("SELECT mr.*, d.nama_lengkap AS nama_dokter, d.persen_bagi_hasil
                            FROM medical_records mr
-                           LEFT JOIN users u ON mr.id_dokter = u.id
+                           LEFT JOIN doctors d ON mr.id_dokter = d.id
                            WHERE mr.id_antrean = ?");
     $stmt->execute([$id_antrean]);
     $mr = $stmt->fetch();

@@ -113,10 +113,10 @@ require_once __DIR__ . '/config/db.php';
     <!-- Ticket Search Result Display (Appears if searched) -->
     <div id="ticket-search-result" class="mb-6 empty:hidden"></div>
 
-    <!-- 4 Main Poli Cards Grid -->
-    <div id="poli-grid-container" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+    <!-- 3 Main Poli Cards Grid (Tindakan Ringan digabung ke Poli Umum) -->
+    <div id="poli-grid-container" class="grid grid-cols-1 md:grid-cols-3 gap-6">
       
-      <!-- 1. POLI UMUM / ANAK SAKIT -->
+      <!-- 1. POLI UMUM / ANAK SAKIT & TINDAKAN RINGAN -->
       <div id="poli-card-umum" class="bento-card bg-slate-950/90 border border-slate-800/80 rounded-3xl p-5 flex flex-col justify-between shadow-2xl relative overflow-hidden">
         <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-sky-400 to-cyan-500"></div>
 
@@ -128,7 +128,7 @@ require_once __DIR__ . '/config/db.php';
                 <i class="fa-solid fa-stethoscope"></i>
               </div>
               <div>
-                <h3 class="font-extrabold text-base text-white">Poli Anak Umum</h3>
+                <h3 class="font-extrabold text-base text-white">Poli Umum & Tindakan</h3>
                 <span class="text-[11px] text-sky-400 font-medium">dr. Aldrich Joerellie, Sp.A</span>
               </div>
             </div>
@@ -221,50 +221,6 @@ require_once __DIR__ . '/config/db.php';
               </div>
             </div>
             <span class="waiting-count-badge text-xs font-bold text-indigo-300 bg-indigo-950/80 border border-indigo-800 px-3 py-1 rounded-full">0 Menunggu</span>
-          </div>
-
-          <!-- Section: Currently Inside Doctor Room -->
-          <div class="mb-4">
-            <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-2">Sedang Diperiksa:</span>
-            <div class="current-doctor-box min-h-[120px] flex flex-col justify-center">
-              <div class="text-xs text-slate-500 text-center py-4">Memuat antrean...</div>
-            </div>
-          </div>
-
-          <!-- Section: Currently In Assistant Vital Check -->
-          <div class="mb-4">
-            <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-2">Pemeriksaan Awal (Tanda Vital):</span>
-            <div class="current-asst-box"></div>
-          </div>
-        </div>
-
-        <!-- Section: Next In Line Waiting List -->
-        <div class="pt-4 border-t border-slate-800/80">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Antrean Berikutnya</span>
-            <i class="fa-solid fa-list-ol text-slate-500 text-xs"></i>
-          </div>
-          <ul class="waiting-list-items space-y-1.5 min-h-[90px]"></ul>
-        </div>
-      </div>
-
-      <!-- 4. POLI TINDAKAN MEDIS RINGAN -->
-      <div id="poli-card-tindakan" class="bento-card bg-slate-950/90 border border-slate-800/80 rounded-3xl p-5 flex flex-col justify-between shadow-2xl relative overflow-hidden">
-        <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-rose-400 to-pink-500"></div>
-
-        <div>
-          <!-- Header -->
-          <div class="flex items-center justify-between pb-4 border-b border-slate-800/80 mb-4">
-            <div class="flex items-center gap-2.5">
-              <div class="w-10 h-10 rounded-2xl bg-rose-950 border border-rose-800 text-rose-400 flex items-center justify-center text-lg shadow-sm">
-                <i class="fa-solid fa-kit-medical"></i>
-              </div>
-              <div>
-                <h3 class="font-extrabold text-base text-white">Tindakan Ringan</h3>
-                <span class="text-[11px] text-rose-400 font-medium">Nebulizer & Luka Lecet</span>
-              </div>
-            </div>
-            <span class="waiting-count-badge text-xs font-bold text-rose-300 bg-rose-950/80 border border-rose-800 px-3 py-1 rounded-full">0 Menunggu</span>
           </div>
 
           <!-- Section: Currently Inside Doctor Room -->

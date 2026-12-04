@@ -11,25 +11,40 @@
 --    DATABASE_URL=postgresql://postgres.[ref]:[password]@[host]:[port]/postgres
 -- =======================================================
 
--- 1. Table: users (Staf, Dokter & Admin)
+-- 1. Table: users (Khusus Admin & Staf Operasional: Resepsionis, Asisten Medis)
 CREATE TABLE IF NOT EXISTS users (
     id SERIAL PRIMARY KEY,
     username VARCHAR(50) UNIQUE NOT NULL,
     password VARCHAR(255) NOT NULL,
     nama_lengkap VARCHAR(100) NOT NULL,
-    role VARCHAR(20) NOT NULL CHECK (role IN ('resepsionis', 'asisten', 'dokter', 'admin')),
+    role VARCHAR(20) NOT NULL CHECK (role IN ('resepsionis', 'asisten', 'admin')),
     spesialisasi VARCHAR(100) DEFAULT NULL,
-    no_str VARCHAR(50) DEFAULT NULL,
     no_hp VARCHAR(25) DEFAULT NULL,
     email VARCHAR(100) DEFAULT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'approved' CHECK (status IN ('pending', 'approved', 'rejected')),
+    kode_akses VARCHAR(50) DEFAULT NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 1B. Table: doctors (Database Khusus Dokter + Pengaturan % Bagi Hasil)
+CREATE TABLE IF NOT EXISTS doctors (
+    id SERIAL PRIMARY KEY,
+    username VARCHAR(50) UNIQUE NOT NULL,
+    password VARCHAR(255) NOT NULL,
+    nama_lengkap VARCHAR(100) NOT NULL,
+    spesialisasi VARCHAR(100) DEFAULT 'Dokter Spesialis Anak (Sp.A)',
+    no_str VARCHAR(50) DEFAULT NULL,
+    no_hp VARCHAR(25) DEFAULT NULL,
+    email VARCHAR(100) DEFAULT NULL,
+    persen_bagi_hasil INT NOT NULL DEFAULT 60,
+    status VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
     kode_akses VARCHAR(50) DEFAULT NULL,
     verified_at TIMESTAMPTZ DEFAULT NULL,
     verified_by VARCHAR(100) DEFAULT NULL,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- 2. Table: patients (Data Induk Pasien Anak < 15 Tahun)
+-- 2. Table: patients (Database Khusus Data Induk Pasien Anak < 15 Tahun)
 CREATE TABLE IF NOT EXISTS patients (
     id SERIAL PRIMARY KEY,
     kode_rm VARCHAR(25) UNIQUE NOT NULL,
@@ -45,12 +60,12 @@ CREATE TABLE IF NOT EXISTS patients (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- 3. Table: queues (Antrean Harian & Keluhan Awal Pasien)
+-- 3. Table: queues (Antrean Harian & Keluhan Awal Pasien - Poli Umum, Gigi, Vaksin)
 CREATE TABLE IF NOT EXISTS queues (
     id SERIAL PRIMARY KEY,
     nomor_antrean VARCHAR(15) NOT NULL,
     id_pasien INT NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
-    poli_tujuan VARCHAR(20) NOT NULL CHECK (poli_tujuan IN ('umum', 'gigi', 'vaksin', 'tindakan')),
+    poli_tujuan VARCHAR(20) NOT NULL DEFAULT 'umum' CHECK (poli_tujuan IN ('umum', 'gigi', 'vaksin')),
     keluhan_awal TEXT DEFAULT NULL,
     status VARCHAR(30) NOT NULL DEFAULT 'menunggu_asisten' CHECK (status IN ('menunggu_asisten', 'ruang_asisten', 'menunggu_dokter', 'ruang_dokter', 'kasir', 'selesai', 'batal')),
     estimasi_menit INT DEFAULT 15,
@@ -102,7 +117,7 @@ CREATE TABLE IF NOT EXISTS medical_records (
     id SERIAL PRIMARY KEY,
     id_antrean INT NOT NULL REFERENCES queues(id) ON DELETE CASCADE,
     id_pasien INT NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
-    id_dokter INT DEFAULT NULL,
+    id_dokter INT DEFAULT NULL REFERENCES doctors(id) ON DELETE SET NULL,
     anamnesis TEXT DEFAULT NULL,
     pemeriksaan_fisik TEXT DEFAULT NULL,
     diagnosis VARCHAR(255) NOT NULL,
@@ -120,7 +135,7 @@ CREATE TABLE IF NOT EXISTS vaccination_records (
     id SERIAL PRIMARY KEY,
     id_pasien INT NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
     id_antrean INT DEFAULT NULL,
-    id_dokter INT DEFAULT NULL,
+    id_dokter INT DEFAULT NULL REFERENCES doctors(id) ON DELETE SET NULL,
     nama_vaksin VARCHAR(100) NOT NULL,
     dosis_ke INT DEFAULT 1,
     nomor_batch VARCHAR(50) DEFAULT NULL,
@@ -144,18 +159,22 @@ CREATE TABLE IF NOT EXISTS medicines_stock (
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- 8. Table: transactions (Kasir & Pembayaran)
+-- 8. Table: transactions (Kasir, Pembayaran & Bagi Hasil Dokter)
 CREATE TABLE IF NOT EXISTS transactions (
     id SERIAL PRIMARY KEY,
     no_nota VARCHAR(35) UNIQUE NOT NULL,
     id_antrean INT NOT NULL REFERENCES queues(id) ON DELETE CASCADE,
     id_pasien INT NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+    id_dokter INT DEFAULT NULL REFERENCES doctors(id) ON DELETE SET NULL,
     id_kasir INT DEFAULT NULL,
     biaya_konsultasi INT NOT NULL DEFAULT 75000,
     biaya_tindakan INT NOT NULL DEFAULT 0,
     biaya_obat_vaksin INT NOT NULL DEFAULT 0,
     biaya_admin INT NOT NULL DEFAULT 10000,
     total_biaya INT NOT NULL DEFAULT 85000,
+    persen_bagi_hasil INT NOT NULL DEFAULT 60,
+    bagi_hasil_dokter INT NOT NULL DEFAULT 0,
+    bagian_klinik INT NOT NULL DEFAULT 0,
     metode_pembayaran VARCHAR(20) DEFAULT 'tunai',
     status_bayar VARCHAR(20) NOT NULL DEFAULT 'belum_bayar',
     catatan VARCHAR(255) DEFAULT NULL,
@@ -169,21 +188,24 @@ CREATE INDEX IF NOT EXISTS idx_queues_status ON queues(status);
 CREATE INDEX IF NOT EXISTS idx_medical_records_pasien ON medical_records(id_pasien);
 CREATE INDEX IF NOT EXISTS idx_vital_signs_pasien ON vital_signs(id_pasien);
 CREATE INDEX IF NOT EXISTS idx_users_username ON users(username);
+CREATE INDEX IF NOT EXISTS idx_doctors_username ON doctors(username);
 
 -- =======================================================
 -- SEED DATA
 -- =======================================================
 
--- 1. Default Users & Super Admin Aldrich Joerellie (Kode Masuk: 040207)
--- bcrypt hash for '040207': $2y$10$Q78v.8zD4G5oOq4s9s2C0euF2HwBovxOaR2Q0uH8a6Yk4W.V3jX9a
--- bcrypt hash for 'password123': $2y$10$wKqKzS633V/b2ZlY2iZ8t.sQ0lV3z/1sWbL64JmG3vT.lYV5hE2xK
+-- 1. Default Staff & Super Admin Aldrich Joerellie (Kode Masuk: 040207)
 INSERT INTO users (username, password, nama_lengkap, role, spesialisasi, status, kode_akses) VALUES
 ('admin', '$2y$10$Q78v.8zD4G5oOq4s9s2C0euF2HwBovxOaR2Q0uH8a6Yk4W.V3jX9a', 'Aldrich Joerellie', 'admin', 'Super Admin & Owner Klinik', 'approved', '040207'),
 ('aldrich', '$2y$10$Q78v.8zD4G5oOq4s9s2C0euF2HwBovxOaR2Q0uH8a6Yk4W.V3jX9a', 'Aldrich Joerellie', 'admin', 'Super Admin & Owner Klinik', 'approved', '040207'),
 ('resepsionis', '$2y$10$wKqKzS633V/b2ZlY2iZ8t.sQ0lV3z/1sWbL64JmG3vT.lYV5hE2xK', 'Kristoforus Vieri, S.Kom', 'resepsionis', 'Front Office & Kasir', 'approved', NULL),
 ('asisten1', '$2y$10$wKqKzS633V/b2ZlY2iZ8t.sQ0lV3z/1sWbL64JmG3vT.lYV5hE2xK', 'Juan Darren, A.Md.Kep', 'asisten', 'Asisten Medis 1 (Poli Anak & Tumbuh Kembang)', 'approved', NULL),
-('asisten2', '$2y$10$wKqKzS633V/b2ZlY2iZ8t.sQ0lV3z/1sWbL64JmG3vT.lYV5hE2xK', 'Siti Nurhaliza, A.Md.Kep', 'asisten', 'Asisten Medis 2 (Poli Gigi & Vaksinasi)', 'approved', NULL),
-('dokter', '$2y$10$wKqKzS633V/b2ZlY2iZ8t.sQ0lV3z/1sWbL64JmG3vT.lYV5hE2xK', 'dr. Aldrich Joerellie, Sp.A, B.Med', 'dokter', 'Dokter Spesialis Anak & Bedah Minor', 'approved', 'DOK-04020')
+('asisten2', '$2y$10$wKqKzS633V/b2ZlY2iZ8t.sQ0lV3z/1sWbL64JmG3vT.lYV5hE2xK', 'Siti Nurhaliza, A.Md.Kep', 'asisten', 'Asisten Medis 2 (Poli Gigi & Vaksinasi)', 'approved', NULL)
+ON CONFLICT (username) DO NOTHING;
+
+-- 1B. Default Doctor in dedicated `doctors` table
+INSERT INTO doctors (username, password, nama_lengkap, spesialisasi, no_str, no_hp, persen_bagi_hasil, status, kode_akses) VALUES
+('dokter', '$2y$10$wKqKzS633V/b2ZlY2iZ8t.sQ0lV3z/1sWbL64JmG3vT.lYV5hE2xK', 'dr. Aldrich Joerellie, Sp.A, B.Med', 'Dokter Spesialis Anak & Bedah Minor', 'STR-3374-04020', '081200000001', 60, 'approved', 'DOK-04020')
 ON CONFLICT (username) DO NOTHING;
 
 -- 2. Medicines & Vaccines Stock
@@ -211,7 +233,7 @@ INSERT INTO patients (id, kode_rm, nama_anak, nik, tanggal_lahir, jenis_kelamin,
 (3, 'RM-2026-0003', 'Gibran Rakabuming Satria', '3374011202200003', '2020-02-12', 'L', 'Bambang Satria', '085711223344', 'Perum Bukit Asri Blok C-3, Semarang', 'B', 'Alergi Seafood')
 ON CONFLICT (id) DO NOTHING;
 
--- 4. Initial Queues & Complaints
+-- 4. Initial Queues & Complaints (Poli Umum, Gigi, Vaksin)
 INSERT INTO queues (id, nomor_antrean, id_pasien, poli_tujuan, keluhan_awal, status, estimasi_menit, waktu_daftar) VALUES
 (1, 'U-001', 1, 'umum', 'Demam tinggi 2 hari, batuk berdahak dan pilek', 'ruang_dokter', 10, NOW() - INTERVAL '30 minutes'),
 (2, 'G-001', 2, 'gigi', 'Gigi geraham bawah berlubang dan sakit mengunyah', 'ruang_asisten', 12, NOW() - INTERVAL '20 minutes'),

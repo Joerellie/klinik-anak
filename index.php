@@ -150,7 +150,7 @@ require_once __DIR__ . '/config/db.php';
       </div>
     </section>
 
-    <!-- Bento Box: 4 Core Pediatric Services (Dokumen Proposal) -->
+    <!-- Bento Box: 3 Core Pediatric Services -->
     <section id="layanan-kami" class="py-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="text-center max-w-2xl mx-auto mb-12">
         <span class="text-xs font-bold uppercase tracking-wider text-cyan-700 bg-cyan-50 px-3 py-1 rounded-full border border-cyan-200">Layanan Komprehensif</span>
@@ -158,17 +158,17 @@ require_once __DIR__ . '/config/db.php';
         <p class="text-sm text-slate-600 mt-2">Disesuaikan dengan kebutuhan medis anak di bawah usia 15 tahun dengan suasana yang ceria dan menenangkan.</p>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
         
-        <!-- 1. Poli Anak Sakit & Umum -->
+        <!-- 1. Poli Anak Sakit, Umum & Tindakan Ringan -->
         <div class="bento-card bento-card-interactive p-6 flex flex-col justify-between border-t-4 border-t-sky-500">
           <div>
             <div class="w-12 h-12 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center text-xl mb-4">
               <i class="fa-solid fa-stethoscope"></i>
             </div>
-            <h3 class="font-extrabold text-lg text-slate-900">Pemeriksaan Umum & Anak Sakit</h3>
+            <h3 class="font-extrabold text-lg text-slate-900">Poli Umum & Tindakan Ringan</h3>
             <p class="text-xs text-slate-600 mt-2 leading-relaxed">
-              Konsultasi keluhan anak sakit: demam, flu, batuk berdahak, muntah, diare, alergi, serta pemantauan kurva tumbuh kembang berat & tinggi badan.
+              Konsultasi keluhan anak sakit (demam, flu, batuk, diare, alergi), kurva tumbuh kembang, serta tindakan minor seperti nebulizer, perawatan luka lecet, & ekstraksi serumen.
             </p>
           </div>
           <div class="mt-6 pt-4 border-t border-slate-100 text-xs text-sky-700 font-bold flex items-center justify-between">
@@ -211,23 +211,6 @@ require_once __DIR__ . '/config/db.php';
           </div>
         </div>
 
-        <!-- 4. Tindakan Medis Ringan -->
-        <div class="bento-card bento-card-interactive p-6 flex flex-col justify-between border-t-4 border-t-rose-500">
-          <div>
-            <div class="w-12 h-12 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center text-xl mb-4">
-              <i class="fa-solid fa-kit-medical"></i>
-            </div>
-            <h3 class="font-extrabold text-lg text-slate-900">Tindakan Medis Ringan</h3>
-            <p class="text-xs text-slate-600 mt-2 leading-relaxed">
-              Penanganan cepat tindakan minor: inhalasi nebulizer untuk sesak & batuk grok-grok, perawatan luka lecet/jatuh, hecting luka kecil, dan ekstraksi serumen telinga.
-            </p>
-          </div>
-          <div class="mt-6 pt-4 border-t border-slate-100 text-xs text-rose-700 font-bold flex items-center justify-between">
-            <span>Kode Antrean: T-xxx</span>
-            <i class="fa-solid fa-arrow-right"></i>
-          </div>
-        </div>
-
       </div>
     </section>
 
@@ -252,15 +235,15 @@ require_once __DIR__ . '/config/db.php';
           </div>
         </div>
 
-        <!-- 4 Poli Live Mini Cards Container -->
-        <div id="poli-grid-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <!-- 3 Poli Live Mini Cards Container -->
+        <div id="poli-grid-container" class="grid grid-cols-1 md:grid-cols-3 gap-6">
           
           <!-- Poli Umum -->
           <div id="poli-card-umum" class="bento-card p-5 bg-white border border-slate-200">
             <div class="flex items-center justify-between mb-3">
               <div class="flex items-center gap-2">
                 <i class="fa-solid fa-stethoscope text-sky-600"></i>
-                <span class="font-bold text-xs text-slate-900">Poli Umum</span>
+                <span class="font-bold text-xs text-slate-900">Poli Umum & Tindakan</span>
               </div>
               <span class="waiting-count-badge text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">0 Menunggu</span>
             </div>
@@ -299,25 +282,6 @@ require_once __DIR__ . '/config/db.php';
               <div class="flex items-center gap-2">
                 <i class="fa-solid fa-syringe text-indigo-600"></i>
                 <span class="font-bold text-xs text-slate-900">Poli Vaksinasi</span>
-              </div>
-              <span class="waiting-count-badge text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">0 Menunggu</span>
-            </div>
-            <div class="current-doctor-box mb-3">
-              <div class="text-xs text-slate-400 text-center py-2">Memuat status...</div>
-            </div>
-            <div class="current-asst-box mb-3"></div>
-            <div class="pt-2 border-t border-slate-100">
-              <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Berikutnya:</span>
-              <ul class="waiting-list-items space-y-1"></ul>
-            </div>
-          </div>
-
-          <!-- Poli Tindakan -->
-          <div id="poli-card-tindakan" class="bento-card p-5 bg-white border border-slate-200">
-            <div class="flex items-center justify-between mb-3">
-              <div class="flex items-center gap-2">
-                <i class="fa-solid fa-kit-medical text-rose-600"></i>
-                <span class="font-bold text-xs text-slate-900">Poli Tindakan</span>
               </div>
               <span class="waiting-count-badge text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">0 Menunggu</span>
             </div>
@@ -545,22 +509,27 @@ require_once __DIR__ . '/config/db.php';
 
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1.5">Pilih Poli Tujuan:</label>
-          <div class="grid grid-cols-2 gap-2">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <label class="flex items-center gap-2 p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
               <input type="radio" name="poli_tujuan" value="umum" checked class="text-cyan-600">
-              <span class="text-xs font-semibold">Poli Umum</span>
+              <div>
+                <span class="text-xs font-bold block">Poli Umum</span>
+                <span class="text-[10px] text-slate-400">Umum & Tindakan</span>
+              </div>
             </label>
             <label class="flex items-center gap-2 p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
               <input type="radio" name="poli_tujuan" value="gigi" class="text-cyan-600">
-              <span class="text-xs font-semibold">Poli Gigi</span>
+              <div>
+                <span class="text-xs font-bold block">Poli Gigi</span>
+                <span class="text-[10px] text-slate-400">Gigi Anak</span>
+              </div>
             </label>
             <label class="flex items-center gap-2 p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
               <input type="radio" name="poli_tujuan" value="vaksin" class="text-cyan-600">
-              <span class="text-xs font-semibold">Poli Vaksin</span>
-            </label>
-            <label class="flex items-center gap-2 p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
-              <input type="radio" name="poli_tujuan" value="tindakan" class="text-cyan-600">
-              <span class="text-xs font-semibold">Tindakan Ringan</span>
+              <div>
+                <span class="text-xs font-bold block">Poli Vaksin</span>
+                <span class="text-[10px] text-slate-400">Imunisasi Anak</span>
+              </div>
             </label>
           </div>
         </div>
