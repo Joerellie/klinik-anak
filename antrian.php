@@ -113,10 +113,10 @@ require_once __DIR__ . '/config/db.php';
     <!-- Ticket Search Result Display (Appears if searched) -->
     <div id="ticket-search-result" class="mb-6 empty:hidden"></div>
 
-    <!-- 3 Main Poli Cards Grid (Tindakan Ringan digabung ke Poli Umum) -->
+    <!-- 3 Main Poli Cards Grid -->
     <div id="poli-grid-container" class="grid grid-cols-1 md:grid-cols-3 gap-6">
       
-      <!-- 1. POLI UMUM / ANAK SAKIT & TINDAKAN RINGAN -->
+      <!-- 1. POLI UMUM -->
       <div id="poli-card-umum" class="bento-card bg-slate-950/90 border border-slate-800/80 rounded-3xl p-5 flex flex-col justify-between shadow-2xl relative overflow-hidden">
         <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-sky-400 to-cyan-500"></div>
 
@@ -128,7 +128,7 @@ require_once __DIR__ . '/config/db.php';
                 <i class="fa-solid fa-stethoscope"></i>
               </div>
               <div>
-                <h3 class="font-extrabold text-base text-white">Poli Umum & Tindakan</h3>
+                <h3 class="font-extrabold text-base text-white">Poli Umum</h3>
                 <span class="text-[11px] text-sky-400 font-medium">dr. Aldrich Joerellie, Sp.A</span>
               </div>
             </div>

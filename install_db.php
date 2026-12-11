@@ -300,7 +300,46 @@ try {
     // Fix any medical_records whose id_dokter pointed to a non-doctor user (like id=2 asisten1)
     $pdo->exec("UPDATE medical_records SET id_dokter = 4 WHERE id_dokter NOT IN (SELECT id FROM doctors)");
 
-    echo "Separated `users` (Admin & Staff), `doctors` (Doctors & Revenue Share), and `patients` successfully.\n";
+    // Seed / Ensure Medicines (Sirup, Drop, Tablet & Kapsul), Vaccines & Alkes exist
+    $stmtMed = $pdo->prepare("INSERT IGNORE INTO medicines_stock (kode, nama_item, kategori, stok, min_stok, satuan, harga_satuan, deskripsi) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+    $meds = [
+        // Obat-obatan Sirup, Drop & Sachet
+        ['OBT-001', 'Paracetamol Drop 100mg/ml (15ml)', 'obat', 45, 10, 'Botol', 28000, 'Pereda demam & nyeri bayi/balita'],
+        ['OBT-002', 'Paracetamol Sirup 120mg/5ml (60ml)', 'obat', 60, 15, 'Botol', 22000, 'Pereda demam anak rasa strawberry'],
+        ['OBT-003', 'Amoxicillin Sirup Kering 125mg/5ml', 'obat', 35, 10, 'Botol', 35000, 'Antibiotik infeksi bakteri'],
+        ['OBT-004', 'Cetirizine Drop 10mg/ml (10ml)', 'obat', 28, 8, 'Botol', 42000, 'Antihistamin alergi & gatal'],
+        ['OBT-005', 'Zinc Sirup 20mg/5ml (60ml)', 'obat', 50, 10, 'Botol', 30000, 'Suplemen terapi diare balita'],
+        ['OBT-006', 'Oralit Serbuk Sachet 200ml', 'obat', 120, 30, 'Sachet', 4500, 'Cairan rehidrasi elektrolit diare'],
+        ['OBT-007', 'Ibuprofen Sirup 100mg/5ml (60ml)', 'obat', 40, 10, 'Botol', 32000, 'Antiinflamasi dan antipiretik anak'],
+        ['OBT-008', 'Multivitamin Anak Curcuma Plus (100ml)', 'obat', 55, 12, 'Botol', 26000, 'Penambah nafsu makan & daya tahan'],
+        // Obat-obatan Tablet & Kapsul
+        ['OBT-009', 'Paracetamol Tablet 500mg (Strip 10 Tablet)', 'obat', 80, 15, 'Strip', 10000, 'Pereda demam & nyeri tablet untuk anak > 6 tahun'],
+        ['OBT-010', 'Amoxicillin Kapsul 500mg (Strip 10 Kapsul)', 'obat', 60, 15, 'Strip', 18000, 'Antibiotik kapsul untuk infeksi bakteri'],
+        ['OBT-011', 'Cefixime Kapsul 100mg (Strip 10 Kapsul)', 'obat', 40, 10, 'Strip', 45000, 'Antibiotik sefalosporin kapsul anak besar'],
+        ['OBT-012', 'Vitamin C Tablet Hisap Anak (Botol 30 Tablet)', 'obat', 50, 10, 'Botol', 25000, 'Suplemen daya tahan tubuh tablet hisap rasa jeruk'],
+        ['OBT-013', 'CTM Tablet 4mg (Strip 10 Tablet)', 'obat', 90, 20, 'Strip', 8000, 'Antihistamin tablet pereda alergi & pilek'],
+        ['OBT-014', 'Zinc Tablet Dispersible 20mg (Strip 10 Tablet)', 'obat', 65, 15, 'Strip', 22000, 'Tablet larut terapi diare anak'],
+        ['OBT-015', 'Probiotik L-Bio Kapsul (Strip 10 Kapsul)', 'obat', 45, 10, 'Strip', 65000, 'Suplemen kesehatan pencernaan & diare kapsul'],
+        // Vaksinasi anak
+        ['VKN-001', 'Vaksin Hepatitis B Rekombinan (Uniject)', 'vaksin', 25, 8, 'Dosis/Pcs', 95000, 'Imunisasi hepatitis B bayi baru lahir'],
+        ['VKN-002', 'Vaksin BCG Freeze-Dried + Pelarut', 'vaksin', 20, 5, 'Ampul', 110000, 'Pencegahan TBC anak'],
+        ['VKN-003', 'Vaksin Polio Tetes (bOPV 10 dosis)', 'vaksin', 30, 8, 'Vial', 75000, 'Imunisasi polio tetes oral'],
+        ['VKN-004', 'Vaksin DTP-HB-Hib (Pentabio)', 'vaksin', 22, 6, 'Vial', 185000, 'Difteri, Tetanus, Pertusis, Hep B, Hib'],
+        ['VKN-005', 'Vaksin Campak-Rubella (MR)', 'vaksin', 18, 5, 'Vial', 160000, 'Vaksin pencegahan campak & rubella'],
+        ['VKN-006', 'Vaksin PCV 13 (Prevenar / Pneumokokus)', 'vaksin', 14, 4, 'Syringe', 650000, 'Pencegahan radang paru & selaput otak'],
+        ['VKN-007', 'Vaksin Rotavirus Oral', 'vaksin', 16, 4, 'Tube', 340000, 'Pencegahan diare berat rotavirus'],
+        ['VKN-008', 'Vaksin Influenza Anak Trivalent', 'vaksin', 15, 5, 'Pre-filled', 220000, 'Vaksin influenza tahunan anak'],
+        // Alat medis & tindakan
+        ['ALT-001', 'Masker Nebulizer Pediatric Size', 'alat_medis', 50, 15, 'Pcs', 35000, 'Masker uap inhalasi anak'],
+        ['ALT-002', 'Spuit Disposable 1 cc / Tuberculin', 'alat_medis', 200, 50, 'Pcs', 3000, 'Alat suntik vaksinasi presisi'],
+        ['ALT-003', 'Bahan Tambal Gigi Glass Ionomer (GIC)', 'alat_medis', 12, 3, 'Set', 175000, 'Penambalan gigi susu anak'],
+        ['ALT-004', 'Anestesi Topikal Spray Gigi Rasa Buah', 'alat_medis', 8, 2, 'Botol', 140000, 'Mati rasa lokal cabut gigi susu']
+    ];
+    foreach ($meds as $m) {
+        $stmtMed->execute($m);
+    }
+
+    echo "Separated `users` (Admin & Staff), `doctors` (Doctors & Revenue Share), `patients`, and seeded Tablet/Kapsul/Sirup medicines successfully.\n";
     echo "=== Database Migration & Setup Complete! ===\n";
 
 } catch (PDOException $e) {

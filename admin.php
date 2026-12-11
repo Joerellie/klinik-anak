@@ -46,21 +46,10 @@ require_once __DIR__ . '/config/db.php';
         <span id="db-status-text">Memuat DB...</span>
       </button>
 
-      <!-- Quick Role Switcher for Seamless Grading & Testing -->
-      <div class="flex items-center gap-2 bg-slate-50 p-1 rounded-2xl border border-slate-200">
-        <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-2">Beralih Peran:</span>
-        <button type="button" class="role-switcher-btn" data-username="admin" onclick="switchRoleAccount('admin')">
-          <i class="fa-solid fa-shield text-purple-600 mr-1"></i> Admin (Aldrich)
-        </button>
-        <button type="button" class="role-switcher-btn" data-username="dokter" onclick="switchRoleAccount('dokter')">
-          <i class="fa-solid fa-stethoscope text-indigo-600 mr-1"></i> Dokter
-        </button>
-        <button type="button" class="role-switcher-btn" data-username="asisten1" onclick="switchRoleAccount('asisten1')">
-          <i class="fa-solid fa-user-nurse text-amber-600 mr-1"></i> Asisten 1
-        </button>
-        <button type="button" class="role-switcher-btn" data-username="resepsionis" onclick="switchRoleAccount('resepsionis')">
-          <i class="fa-solid fa-id-badge text-cyan-600 mr-1"></i> Resepsionis
-        </button>
+      <!-- Logged-in Role Display & Auth Trigger (Strict Role Isolation) -->
+      <div id="role-status-pill" class="hidden sm:flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-2xl border border-slate-200">
+        <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Peran Aktif:</span>
+        <span id="active-role-label" class="text-xs font-extrabold text-cyan-800">Belum Login</span>
       </div>
 
 
@@ -75,6 +64,10 @@ require_once __DIR__ . '/config/db.php';
         <button type="button" onclick="openLoginModal()" id="btn-login-trigger" class="px-3 py-1.5 rounded-xl bg-cyan-700 hover:bg-cyan-800 text-white text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm" title="Login / Ganti Akun">
           <i class="fa-solid fa-arrow-right-to-bracket"></i>
           <span id="btn-login-text">Masuk / Ganti Akun</span>
+        </button>
+        <button type="button" onclick="logoutUser()" id="btn-logout-trigger" class="hidden px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition-all flex items-center gap-1.5" title="Keluar dari Sesi">
+          <i class="fa-solid fa-right-from-bracket"></i>
+          <span>Keluar</span>
         </button>
 
         <a href="antrian.php" target="_blank" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all flex items-center gap-1.5" title="Buka Display Antrean Ruang Tunggu">
@@ -96,34 +89,34 @@ require_once __DIR__ . '/config/db.php';
   <div class="bg-white border-b border-slate-200 px-4 sm:px-6 py-2 shadow-xs">
     <div class="max-w-[1700px] mx-auto flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
       
-      <button class="nav-tab-btn" data-tab="resepsionis" onclick="switchTab('resepsionis')">
+      <button class="nav-tab-btn hidden" data-tab="resepsionis" onclick="switchTab('resepsionis')">
         <i class="fa-solid fa-id-badge text-cyan-700"></i>
         <span>Pendaftaran & Kasir</span>
       </button>
 
-      <button class="nav-tab-btn" data-tab="asisten" onclick="switchTab('asisten')">
+      <button class="nav-tab-btn hidden" data-tab="asisten" onclick="switchTab('asisten')">
         <i class="fa-solid fa-user-nurse text-amber-600"></i>
         <span>Asisten Dokter (Tensi/Suhu/Berat & Vaksin)</span>
       </button>
 
-      <button class="nav-tab-btn" data-tab="dokter" onclick="switchTab('dokter')">
+      <button class="nav-tab-btn hidden" data-tab="dokter" onclick="switchTab('dokter')">
         <i class="fa-solid fa-stethoscope text-indigo-600"></i>
         <span>Modul Dokter (RM, Gigi & Vaksin)</span>
       </button>
 
-      <button class="nav-tab-btn" data-tab="kasir" onclick="switchTab('kasir')">
+      <button class="nav-tab-btn hidden" data-tab="kasir" onclick="switchTab('kasir')">
         <i class="fa-solid fa-cash-register text-emerald-600"></i>
         <span>Modul Kasir</span>
       </button>
 
-      <button class="nav-tab-btn" data-tab="stok" onclick="switchTab('stok')">
+      <button class="nav-tab-btn hidden" data-tab="stok" onclick="switchTab('stok')">
         <i class="fa-solid fa-boxes-stacked text-teal-600"></i>
         <span>Stok Obat & Vaksin</span>
       </button>
 
-      <button class="nav-tab-btn" data-tab="laporan" onclick="switchTab('laporan')">
+      <button class="nav-tab-btn hidden" data-tab="laporan" onclick="switchTab('laporan')">
         <i class="fa-solid fa-chart-pie text-slate-600"></i>
-        <span>Laporan Keuangan</span>
+        <span>Laporan & Bagi Hasil</span>
       </button>
 
       <!-- Khusus Super Admin Aldrich Joerellie -->
@@ -139,11 +132,28 @@ require_once __DIR__ . '/config/db.php';
 
   <!-- Main View Container -->
   <main class="flex-grow p-4 sm:p-6 max-w-[1700px] mx-auto w-full">
+
+    <!-- Unauthenticated Gate (Shown when no role is logged in) -->
+    <div id="auth-required-gate" class="hidden max-w-xl mx-auto my-12 bento-card p-8 bg-white text-center space-y-4">
+      <div class="w-16 h-16 rounded-2xl bg-cyan-50 border border-cyan-200 text-cyan-700 flex items-center justify-center text-2xl mx-auto">
+        <i class="fa-solid fa-user-lock"></i>
+      </div>
+      <div>
+        <h2 class="text-xl font-extrabold text-slate-900">Akses Terbatas Sesuai Peran</h2>
+        <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+          Setiap halaman (Admin, Dokter, Asisten Dokter, dan Resepsionis/Kasir) dipisahkan sesuai hak akses masing-masing. Silakan masuk dengan akun peran Anda.
+        </p>
+      </div>
+      <button type="button" onclick="openLoginModal()" class="px-6 py-3 rounded-2xl bg-cyan-700 hover:bg-cyan-800 text-white font-bold text-sm shadow-md transition-all inline-flex items-center gap-2">
+        <i class="fa-solid fa-arrow-right-to-bracket"></i>
+        <span>Masuk Sesuai Peran</span>
+      </button>
+    </div>
     
     <!-- ======================================================== -->
     <!-- PANEL 1: RESEPSIONIS (PENDAFTARAN, ANTREAN & KASIR)       -->
     <!-- ======================================================== -->
-    <div id="panel-resepsionis" class="admin-view-panel space-y-6">
+    <div id="panel-resepsionis" class="admin-view-panel space-y-6 hidden">
       
       <!-- Top Bento Row: Quick Registration & Search Patient -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -754,9 +764,9 @@ require_once __DIR__ . '/config/db.php';
 
           <div class="bento-card p-5 bg-gradient-to-r from-emerald-800 to-teal-900 text-white shadow-md flex items-center justify-between">
             <div>
-              <div class="text-xs font-bold text-emerald-200 uppercase tracking-wider">Pendapatan Bersih Klinik (Bagian Klinik)</div>
+              <div class="text-xs font-bold text-emerald-200 uppercase tracking-wider">Pendapatan Bersih Rumah Sakit / Klinik</div>
               <div id="rep-total-bagian-klinik" class="text-2xl font-black text-white mt-1">Rp 0</div>
-              <div class="text-[11px] text-emerald-200 mt-1">Sisa jasa medis + 100% Farmasi/Vaksin + Biaya Administrasi</div>
+              <div class="text-[11px] text-emerald-200 mt-1">Otomatis terinput setiap pembayaran Kasir: Sisa jasa medis + 100% Obat/Vaksin + Biaya Admin</div>
             </div>
             <div class="w-12 h-12 rounded-2xl bg-white/10 text-emerald-200 flex items-center justify-center text-xl">
               <i class="fa-solid fa-hospital"></i>
@@ -785,7 +795,7 @@ require_once __DIR__ . '/config/db.php';
                   <th class="p-3">Total Jasa (Konsul+Tindakan)</th>
                   <th class="p-3">% Share</th>
                   <th class="p-3">Pendapatan Dokter</th>
-                  <th class="p-3">Bagian Klinik</th>
+                  <th class="p-3">Bagian RS / Klinik</th>
                 </tr>
               </thead>
               <tbody id="rep-doctor-shares-table">
@@ -800,8 +810,8 @@ require_once __DIR__ . '/config/db.php';
         <div class="bento-card p-6 bg-white">
           <div class="flex items-center justify-between pb-4 border-b border-slate-100 mb-4">
             <div>
-              <h3 class="font-extrabold text-lg text-slate-900">Rincian Transaksi & Pembagian Hasil</h3>
-              <p class="text-xs text-slate-500">Daftar pembayaran nota tagihan pasien lunas & menunggu bayar beserta porsi bagi hasilnya</p>
+              <h3 class="font-extrabold text-lg text-slate-900">Rincian Transaksi & Pembagian Hasil Otomatis</h3>
+              <p class="text-xs text-slate-500">Setiap pembayaran Kasir otomatis masuk ke laporan Admin beserta porsi bagi hasil Dokter & Rumah Sakit</p>
             </div>
           </div>
 
@@ -816,7 +826,7 @@ require_once __DIR__ . '/config/db.php';
                   <th class="p-3">Dokter Pemeriksa</th>
                   <th class="p-3">Total Tagihan</th>
                   <th class="p-3">Bagi Hasil Dokter</th>
-                  <th class="p-3">Bagian Klinik</th>
+                  <th class="p-3">Bagian RS / Klinik</th>
                   <th class="p-3">Status</th>
                 </tr>
               </thead>
@@ -1087,8 +1097,8 @@ require_once __DIR__ . '/config/db.php';
         <!-- PANE A: PEMERIKSAAN UMUM -->
         <div id="emr-pane-umum" class="emr-tab-pane space-y-3">
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Dokter Pemeriksa (Untuk Rekam Medis & Bagi Hasil):</label>
-            <select name="id_dokter" id="emr-id-dokter" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-800 focus:ring-2 focus:ring-cyan-500">
+            <label class="block text-xs font-bold text-slate-700 mb-1">Dokter Pemeriksa (Terkunci sesuai Akun Dokter Login):</label>
+            <select name="id_dokter" id="emr-id-dokter" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-100 text-xs font-bold text-slate-800 focus:ring-2 focus:ring-cyan-500">
               <option value="4">dr. Aldrich Joerellie, Sp.A, B.Med (60%)</option>
             </select>
           </div>
@@ -1270,7 +1280,7 @@ require_once __DIR__ . '/config/db.php';
               <select id="emr-quick-medicine-select" class="flex-grow px-3 py-2 rounded-xl border border-cyan-200 bg-white text-xs font-semibold text-slate-800">
                 <option value="">-- Pilih Obat / Alkes dari Stok --</option>
               </select>
-              <input type="text" id="emr-quick-medicine-dose" placeholder="Aturan pakai (cth: 3x1 cth sesudah makan)" value="3 x 1 sendok takar sesudah makan"
+              <input type="text" id="emr-quick-medicine-dose" placeholder="Aturan pakai (cth: 3x1 tablet / kapsul / cth sesudah makan)" value="3 x 1 sesudah makan"
                      class="sm:w-64 px-3 py-2 rounded-xl border border-cyan-200 bg-white text-xs">
               <button type="button" onclick="addMedicineToPrescription()" class="px-4 py-2 rounded-xl bg-cyan-700 hover:bg-cyan-800 text-white text-xs font-bold whitespace-nowrap">
                 <i class="fa-solid fa-plus mr-1"></i> Tambah ke Resep
@@ -1521,7 +1531,7 @@ require_once __DIR__ . '/config/db.php';
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">Satuan <span class="text-rose-500">*</span></label>
-            <input type="text" id="stock-new-satuan" required value="Vial" placeholder="Vial/Botol" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
+            <input type="text" id="stock-new-satuan" required value="Strip" placeholder="Strip/Tablet/Kapsul/Botol/Vial" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">Harga (Rp) <span class="text-rose-500">*</span></label>
@@ -1603,12 +1613,15 @@ require_once __DIR__ . '/config/db.php';
       </div>
 
       <!-- Tabs -->
-      <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1.5 rounded-2xl mb-6 text-xs font-bold">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-1 bg-slate-100 p-1.5 rounded-2xl mb-6 text-xs font-bold">
         <button type="button" class="auth-tab-btn py-2 rounded-xl text-center transition-all bg-white text-slate-900 shadow-sm" data-tab="admin" onclick="switchAuthTab('admin')">
           <i class="fa-solid fa-shield text-purple-600 mr-1"></i> Admin
         </button>
         <button type="button" class="auth-tab-btn py-2 rounded-xl text-center transition-all text-slate-600 hover:text-slate-900" data-tab="dokter" onclick="switchAuthTab('dokter')">
           <i class="fa-solid fa-stethoscope text-indigo-600 mr-1"></i> Dokter
+        </button>
+        <button type="button" class="auth-tab-btn py-2 rounded-xl text-center transition-all text-slate-600 hover:text-slate-900" data-tab="staf" onclick="switchAuthTab('staf')">
+          <i class="fa-solid fa-user-nurse text-amber-600 mr-1"></i> Asisten/Kasir
         </button>
         <button type="button" class="auth-tab-btn py-2 rounded-xl text-center transition-all text-slate-600 hover:text-slate-900" data-tab="daftar-dokter" onclick="switchAuthTab('daftar-dokter')">
           <i class="fa-solid fa-user-plus text-cyan-600 mr-1"></i> Daftar Dokter
@@ -1721,6 +1734,34 @@ require_once __DIR__ . '/config/db.php';
           <button type="submit" class="w-full py-3 rounded-2xl bg-cyan-700 hover:bg-cyan-800 text-white font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 mt-2">
             <i class="fa-solid fa-paper-plane"></i>
             <span>Kirim Permohonan Akun Dokter</span>
+          </button>
+        </form>
+      </div>
+
+      <!-- TAB 4: LOGIN STAF (ASISTEN DOKTER & RESEPSIONIS / KASIR) -->
+      <div id="auth-tab-staf" class="auth-pane space-y-4 hidden">
+        <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-950 flex items-start gap-2.5">
+          <i class="fa-solid fa-id-card-clip text-amber-600 mt-0.5"></i>
+          <div>
+            <strong>Login Asisten Dokter / Resepsionis & Kasir</strong><br>
+            • Asisten Dokter: <code class="font-mono bg-amber-100 px-1 rounded">asisten1</code> atau <code class="font-mono bg-amber-100 px-1 rounded">asisten2</code><br>
+            • Resepsionis & Kasir: <code class="font-mono bg-amber-100 px-1 rounded">resepsionis</code><br>
+            Kata sandi bawaan: <code class="font-mono font-bold bg-amber-200 px-1.5 py-0.5 rounded">password123</code>
+          </div>
+        </div>
+
+        <form onsubmit="handleAuthLogin(event, 'staf')" class="space-y-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Username Staf</label>
+            <input type="text" id="auth-staff-user" required placeholder="asisten1 / asisten2 / resepsionis" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-amber-500">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Kata Sandi</label>
+            <input type="password" id="auth-staff-pass" required placeholder="Masukkan kata sandi staf" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-900 focus:ring-2 focus:ring-amber-500 font-bold">
+          </div>
+          <button type="submit" class="w-full py-3 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2">
+            <i class="fa-solid fa-right-to-bracket"></i>
+            <span>Masuk sebagai Staf Klinik</span>
           </button>
         </form>
       </div>
@@ -1842,7 +1883,7 @@ require_once __DIR__ . '/config/db.php';
               <input type="radio" name="poli_tujuan" value="umum" checked class="text-cyan-600">
               <div>
                 <span class="text-xs font-bold block">Poli Umum</span>
-                <span class="text-[10px] text-slate-400">Umum & Tindakan</span>
+                <span class="text-[10px] text-slate-400">Pemeriksaan Umum</span>
               </div>
             </label>
             <label class="flex items-center gap-2 p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">

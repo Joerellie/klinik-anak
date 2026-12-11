@@ -160,15 +160,15 @@ require_once __DIR__ . '/config/db.php';
 
       <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
         
-        <!-- 1. Poli Anak Sakit, Umum & Tindakan Ringan -->
+        <!-- 1. Poli Umum -->
         <div class="bento-card bento-card-interactive p-6 flex flex-col justify-between border-t-4 border-t-sky-500">
           <div>
             <div class="w-12 h-12 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center text-xl mb-4">
               <i class="fa-solid fa-stethoscope"></i>
             </div>
-            <h3 class="font-extrabold text-lg text-slate-900">Poli Umum & Tindakan Ringan</h3>
+            <h3 class="font-extrabold text-lg text-slate-900">Poli Umum</h3>
             <p class="text-xs text-slate-600 mt-2 leading-relaxed">
-              Konsultasi keluhan anak sakit (demam, flu, batuk, diare, alergi), kurva tumbuh kembang, serta tindakan minor seperti nebulizer, perawatan luka lecet, & ekstraksi serumen.
+              Konsultasi keluhan anak sakit (demam, flu, batuk, diare, alergi), pemantauan tumbuh kembang, nebulizer, serta perawatan kesehatan umum anak.
             </p>
           </div>
           <div class="mt-6 pt-4 border-t border-slate-100 text-xs text-sky-700 font-bold flex items-center justify-between">
@@ -243,7 +243,7 @@ require_once __DIR__ . '/config/db.php';
             <div class="flex items-center justify-between mb-3">
               <div class="flex items-center gap-2">
                 <i class="fa-solid fa-stethoscope text-sky-600"></i>
-                <span class="font-bold text-xs text-slate-900">Poli Umum & Tindakan</span>
+                <span class="font-bold text-xs text-slate-900">Poli Umum</span>
               </div>
               <span class="waiting-count-badge text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">0 Menunggu</span>
             </div>
@@ -514,7 +514,7 @@ require_once __DIR__ . '/config/db.php';
               <input type="radio" name="poli_tujuan" value="umum" checked class="text-cyan-600">
               <div>
                 <span class="text-xs font-bold block">Poli Umum</span>
-                <span class="text-[10px] text-slate-400">Umum & Tindakan</span>
+                <span class="text-[10px] text-slate-400">Pemeriksaan Umum</span>
               </div>
             </label>
             <label class="flex items-center gap-2 p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">

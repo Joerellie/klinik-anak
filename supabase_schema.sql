@@ -208,7 +208,7 @@ INSERT INTO doctors (username, password, nama_lengkap, spesialisasi, no_str, no_
 ('dokter', '$2y$10$wKqKzS633V/b2ZlY2iZ8t.sQ0lV3z/1sWbL64JmG3vT.lYV5hE2xK', 'dr. Aldrich Joerellie, Sp.A, B.Med', 'Dokter Spesialis Anak & Bedah Minor', 'STR-3374-04020', '081200000001', 60, 'approved', 'DOK-04020')
 ON CONFLICT (username) DO NOTHING;
 
--- 2. Medicines & Vaccines Stock
+-- 2. Medicines (Sirup, Tablet & Kapsul), Vaccines & Medical Supplies Stock
 INSERT INTO medicines_stock (kode, nama_item, kategori, stok, min_stok, satuan, harga_satuan, deskripsi) VALUES
 ('OBT-001', 'Paracetamol Drop 100mg/ml (15ml)', 'obat', 45, 10, 'Botol', 28000, 'Pereda demam & nyeri bayi/balita'),
 ('OBT-002', 'Paracetamol Sirup 120mg/5ml (60ml)', 'obat', 60, 15, 'Botol', 22000, 'Pereda demam anak rasa strawberry'),
@@ -216,6 +216,15 @@ INSERT INTO medicines_stock (kode, nama_item, kategori, stok, min_stok, satuan, 
 ('OBT-004', 'Cetirizine Drop 10mg/ml (10ml)', 'obat', 28, 8, 'Botol', 42000, 'Antihistamin alergi & gatal'),
 ('OBT-005', 'Zinc Sirup 20mg/5ml (60ml)', 'obat', 50, 10, 'Botol', 30000, 'Suplemen terapi diare balita'),
 ('OBT-006', 'Oralit Serbuk Sachet 200ml', 'obat', 120, 30, 'Sachet', 4500, 'Cairan rehidrasi elektrolit diare'),
+('OBT-007', 'Ibuprofen Sirup 100mg/5ml (60ml)', 'obat', 40, 10, 'Botol', 32000, 'Antiinflamasi dan antipiretik anak'),
+('OBT-008', 'Multivitamin Anak Curcuma Plus (100ml)', 'obat', 55, 12, 'Botol', 26000, 'Penambah nafsu makan & daya tahan'),
+('OBT-009', 'Paracetamol Tablet 500mg (Strip 10 Tablet)', 'obat', 80, 15, 'Strip', 10000, 'Pereda demam & nyeri tablet untuk anak > 6 tahun'),
+('OBT-010', 'Amoxicillin Kapsul 500mg (Strip 10 Kapsul)', 'obat', 60, 15, 'Strip', 18000, 'Antibiotik kapsul untuk infeksi bakteri'),
+('OBT-011', 'Cefixime Kapsul 100mg (Strip 10 Kapsul)', 'obat', 40, 10, 'Strip', 45000, 'Antibiotik sefalosporin kapsul anak besar'),
+('OBT-012', 'Vitamin C Tablet Hisap Anak (Botol 30 Tablet)', 'obat', 50, 10, 'Botol', 25000, 'Suplemen daya tahan tubuh tablet hisap rasa jeruk'),
+('OBT-013', 'CTM Tablet 4mg (Strip 10 Tablet)', 'obat', 90, 20, 'Strip', 8000, 'Antihistamin tablet pereda alergi & pilek'),
+('OBT-014', 'Zinc Tablet Dispersible 20mg (Strip 10 Tablet)', 'obat', 65, 15, 'Strip', 22000, 'Tablet larut terapi diare anak'),
+('OBT-015', 'Probiotik L-Bio Kapsul (Strip 10 Kapsul)', 'obat', 45, 10, 'Strip', 65000, 'Suplemen kesehatan pencernaan & diare kapsul'),
 ('VKN-001', 'Vaksin Hepatitis B Rekombinan (Uniject)', 'vaksin', 25, 8, 'Dosis/Pcs', 95000, 'Imunisasi hepatitis B bayi baru lahir'),
 ('VKN-002', 'Vaksin BCG Freeze-Dried + Pelarut', 'vaksin', 20, 5, 'Ampul', 110000, 'Pencegahan TBC anak'),
 ('VKN-003', 'Vaksin Polio Tetes (bOPV 10 dosis)', 'vaksin', 30, 8, 'Vial', 75000, 'Imunisasi polio tetes oral'),

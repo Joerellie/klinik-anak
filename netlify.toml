@@ -1,0 +1,43 @@
+# Konfigurasi Netlify untuk Klinik Anak Happy
+# Catatan Teknis: Netlify hanya menghosting file statis (HTML/CSS/JS) dan tidak mengeksekusi PHP/MySQL secara native.
+# Agar seluruh halaman PHP (index.php, antrian.php, admin.php, api/*.php) berjalan di domain Netlify Anda:
+# 1. Jalankan supabase_schema.sql di Supabase (PostgreSQL gratis).
+# 2. Deploy backend PHP menggunakan Dockerfile yang sudah tersedia (mis. di Render / Railway / Koyeb) dengan env DATABASE_URL dari Supabase.
+# 3. Hapus tanda komentar (#) pada blok [[redirects]] di bawah dan ganti https://YOUR-PHP-BACKEND.onrender.com dengan URL backend PHP Anda.
+
+[build]
+  publish = "."
+  command = "echo 'Static & proxy build ready for Netlify'"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "SAMEORIGIN"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=3600"
+
+# ==============================================================================
+# PROXY REDIRECTS KE BACKEND PHP DOCKER (AKTIFKAN SETELAH BACKEND DEPLOYED)
+# ==============================================================================
+# [[redirects]]
+#   from = "/api/*"
+#   to = "https://YOUR-PHP-BACKEND.onrender.com/api/:splat"
+#   status = 200
+#   force = true
+#
+# [[redirects]]
+#   from = "/*.php"
+#   to = "https://YOUR-PHP-BACKEND.onrender.com/:splat.php"
+#   status = 200
+#   force = true
+#
+# [[redirects]]
+#   from = "/"
+#   to = "https://YOUR-PHP-BACKEND.onrender.com/index.php"
+#   status = 200
+#   force = true
